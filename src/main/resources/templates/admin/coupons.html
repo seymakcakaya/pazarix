@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Kuponlar')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container my-4">
+    <div class="row g-4">
+        <div class="col-lg-3"><aside th:replace="~{fragments/layout :: adminMenu('coupons')}"></aside></div>
+
+
+        <div class="col-lg-9" id="couponApp" v-cloak>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold mb-0">Kuponlar</h4>
+                <button class="btn btn-brand" v-on:click="openNew"><i class="bi bi-plus"></i> Yeni Kupon</button>
+            </div>
+
+            <div class="panel-card mb-3" v-if="form">
+                <h6 class="fw-bold">{{ form.id ? 'Kuponu Düzenle' : 'Yeni Kupon' }}</h6>
+                <div class="row g-2">
+                    <div class="col-md-3"><label class="form-label small">Kod</label>
+                        <input class="form-control text-uppercase" v-model.trim="form.code" maxlength="20"></div>
+                    <div class="col-md-3"><label class="form-label small">Tür</label>
+                        <select class="form-select" v-model="form.discountType"><option value="PERCENT">Yüzde (%)</option><option value="FIXED">Sabit (₺)</option></select></div>
+                    <div class="col-md-2"><label class="form-label small">Değer</label>
+                        <input type="number" min="1" class="form-control" v-model.number="form.discountValue"></div>
+                    <div class="col-md-2"><label class="form-label small">Min. Sepet (₺)</label>
+                        <input type="number" min="0" class="form-control" v-model.number="form.minOrderAmount"></div>
+                    <div class="col-md-2"><label class="form-label small">Son Tarih</label>
+                        <input type="date" class="form-control" v-model="form.expiryDate"></div>
+                    <div class="col-12 form-check ms-2"><input type="checkbox" class="form-check-input" id="cActive" v-model="form.active"><label for="cActive" class="form-check-label">Aktif</label></div>
+                </div>
+                <div class="small text-muted mt-2">Önizleme: <strong>{{ (form.code || 'KOD').toUpperCase() }}</strong> →
+                    {{ form.discountType === 'PERCENT' ? '%' + (form.discountValue || 0) : (form.discountValue || 0) + ' ₺' }} indirim,
+                    {{ form.minOrderAmount || 0 }} ₺ ve üzeri</div>
+                <div class="mt-3 d-flex gap-2">
+                    <button class="btn btn-brand" v-on:click="save" v-bind:disabled="busy">Kaydet</button>
+                    <button class="btn btn-light" v-on:click="form = null">Vazgeç</button>
+                </div>
+            </div>
+
+            <div class="panel-card p-0 table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th class="ps-3">Kod</th><th>İndirim</th><th>Min. Sepet</th><th>Son Tarih</th><th>Durum</th><th class="text-end pe-3">İşlem</th></tr></thead>
+                    <tbody>
+                    <tr v-for="c in coupons" v-bind:key="c.id">
+                        <td class="ps-3"><code class="fs-6">{{ c.code }}</code></td>
+                        <td>{{ c.label }}</td>
+                        <td>{{ money(c.minOrderAmount) }}</td>
+                        <td v-bind:class="{ 'text-danger': c.expired }">{{ c.expiryDate }}</td>
+                        <td><span class="badge" v-bind:class="c.expired ? 'bg-secondary' : (c.active ? 'bg-success' : 'bg-warning text-dark')">
+                            {{ c.expired ? 'Süresi doldu' : (c.active ? 'Aktif' : 'Pasif') }}</span></td>
+                        <td class="text-end pe-3 text-nowrap">
+                            <button class="btn btn-sm btn-outline-secondary" v-on:click="edit(c)"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-sm btn-outline-danger ms-1" v-on:click="remove(c)"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<th:block th:replace="~{fragments/layout :: vue}"></th:block>
+<script>
+Vue.createApp({
+    data() { return { coupons: [], form: null, busy: false }; },
+    methods: {
+        money: Pz.money,
+        async load() { this.coupons = await Pz.request("GET", "/admin/api/coupons"); },
+        openNew() {
+            const d = new Date(); d.setMonth(d.getMonth() + 3);
+            this.form = { id: null, code: "", discountType: "PERCENT", discountValue: 10, minOrderAmount: 0,
+                          expiryDate: d.toISOString().slice(0, 10), active: true };
+        },
+        edit(c) { this.form = { ...c }; },
+        async save() {
+            this.busy = true;
+            try {
+                const res = this.form.id
+                    ? await Pz.request("PUT", "/admin/api/coupons/" + this.form.id, this.form)
+                    : await Pz.request("POST", "/admin/api/coupons", this.form);
+                Pz.toast(res.message); this.form = null; await this.load();
+            } catch (e) { Pz.toast(e.message, "error"); }
+            finally { this.busy = false; }
+        },
+        async remove(c) {
+            if (!confirm(c.code + " kuponu silinsin mi?")) return;
+            try { Pz.toast((await Pz.request("DELETE", "/admin/api/coupons/" + c.id)).message); await this.load(); }
+            catch (e) { Pz.toast(e.message, "error"); }
+        }
+    },
+    mounted() { this.load(); }
+}).mount("#couponApp");
+</script>
+</body>
+</html>

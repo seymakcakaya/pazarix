@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Siparişler')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container my-4">
+    <div class="row g-4">
+        <div class="col-lg-3"><aside th:replace="~{fragments/layout :: adminMenu('orders')}"></aside></div>
+        <div class="col-lg-9">
+            <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold mb-0">Siparişler</h4>
+                <div class="btn-group btn-group-sm flex-wrap">
+                    <a th:href="@{/admin/orders}" class="btn" th:classappend="${selectedStatus == null} ? 'btn-brand' : 'btn-outline-secondary'">Tümü</a>
+                    <a th:each="s : ${statuses}" th:if="${s.name() != 'RETURNED'}" th:href="@{/admin/orders(status=${s})}" class="btn"
+                       th:classappend="${selectedStatus == s} ? 'btn-brand' : 'btn-outline-secondary'" th:text="${s.label}"></a>
+                </div>
+            </div>
+            <div class="panel-card p-0 table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th class="ps-3">Sipariş</th><th>Müşteri</th><th>Ürünler</th><th>Tutar</th><th>Kupon</th><th>Durum</th><th class="pe-3">Değiştir</th></tr></thead>
+                    <tbody>
+                    <tr th:each="o : ${orders}">
+                        <td class="ps-3"><div class="fw-semibold small" th:text="${o.orderNo}"></div>
+                            <div class="small text-muted" th:text="${#temporals.format(o.createdAt, 'dd.MM.yyyy HH:mm')}"></div></td>
+                        <td class="small" th:text="${o.customer.fullName}"></td>
+                        <td class="small"><div th:each="i : ${o.items}" th:text="${i.quantity} + '× ' + ${i.product.name}"></div></td>
+                        <td class="small text-nowrap"><strong th:text="${#numbers.formatDecimal(o.finalAmount, 1, 'POINT', 2, 'COMMA')} + ' ₺'"></strong>
+                            <div class="text-muted" th:if="${o.finalAmount.compareTo(o.totalAmount) != 0}" style="text-decoration: line-through"
+                                 th:text="${#numbers.formatDecimal(o.totalAmount, 1, 'POINT', 2, 'COMMA')} + ' ₺'"></div></td>
+                        <td class="small"><code th:if="${o.coupon != null}" th:text="${o.coupon.code}"></code></td>
+                        <td><span class="badge" th:id="'os-' + ${o.id}" th:classappend="'bg-' + ${o.status.color}" th:text="${o.status.label}"></span></td>
+                        <td class="pe-3">
+                            <select class="form-select form-select-sm js-order-status" th:attr="data-id=${o.id}"
+                                    th:disabled="${o.status.name() == 'CANCELLED' or o.status.name() == 'DELIVERED'}">
+                                <option th:each="s : ${statuses}" th:if="${s.name() != 'RETURNED'}" th:value="${s.name()}" th:text="${s.label}" th:selected="${s == o.status}"></option>
+                            </select>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+                <div th:if="${#lists.isEmpty(orders)}" class="empty-state"><i class="bi bi-receipt"></i><p>Sipariş yok.</p></div>
+            </div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+$(document).on("focus", ".js-order-status", function () { $(this).data("prev", this.value); });
+$(document).on("change", ".js-order-status", function () {
+    const $sel = $(this), id = $sel.data("id");
+    if ($sel.val() === "CANCELLED" && !confirm("Sipariş iptal edilecek, stok iade edilecek. Emin misiniz?")) {
+        $sel.val($sel.data("prev")); return;
+    }
+    Pz.sendJson("PUT", "/admin/api/orders/" + id + "/status", { status: $sel.val() })
+        .done(res => {
+            $("#os-" + id).attr("class", "badge bg-" + res.statusColor).text(res.statusLabel);
+            if (res.status === "CANCELLED" || res.status === "DELIVERED") $sel.prop("disabled", true);
+            $sel.data("prev", res.status);
+            Pz.toast(res.message);
+        })
+        .fail(xhr => { $sel.val($sel.data("prev")); Pz.handleError(xhr); });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Kullanıcılar')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container my-4">
+    <div class="row g-4">
+        <div class="col-lg-3"><aside th:replace="~{fragments/layout :: adminMenu('users')}"></aside></div>
+        <div class="col-lg-9">
+            <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold mb-0">Kullanıcılar</h4>
+                <div class="d-flex gap-2">
+                    <input id="userSearch" class="form-control form-control-sm" placeholder="Ad veya e-posta ara...">
+                    <div class="btn-group btn-group-sm">
+                        <a th:href="@{/admin/users}" class="btn" th:classappend="${selectedRole == null} ? 'btn-brand' : 'btn-outline-secondary'">Tümü</a>
+                        <a th:each="r : ${roles}" th:href="@{/admin/users(role=${r.name})}" class="btn"
+                           th:classappend="${selectedRole == r.name} ? 'btn-brand' : 'btn-outline-secondary'" th:text="${r.name}"></a>
+                    </div>
+                </div>
+            </div>
+            <div class="panel-card p-0 table-responsive">
+                <table class="table align-middle mb-0" id="userTable">
+                    <thead><tr><th class="ps-3">#</th><th>Ad Soyad</th><th>E-posta</th><th>Rol</th><th>Kayıt</th><th class="pe-3">Durum</th></tr></thead>
+                    <tbody>
+                    <tr th:each="u : ${users}">
+                        <td class="ps-3" th:text="${u.id}"></td>
+                        <td class="fw-semibold" th:text="${u.fullName}"></td>
+                        <td class="small" th:text="${u.email}"></td>
+                        <td><span class="badge bg-light text-dark" th:text="${u.role.displayName}"></span></td>
+                        <td class="small" th:text="${#temporals.format(u.createdAt, 'dd.MM.yyyy')}"></td>
+                        <td class="pe-3">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input js-toggle-user" type="checkbox" th:attr="data-id=${u.id}" th:checked="${u.active}"
+                                       th:disabled="${u.id == #authentication.principal.id}">
+                                <span class="small" th:text="${u.active} ? 'Aktif' : 'Pasif'"></span>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+// DOM: tabloda anlık arama
+$("#userSearch").on("input", function () {
+    const s = this.value.toLocaleLowerCase("tr");
+    $("#userTable tbody tr").each(function () { $(this).toggle($(this).text().toLocaleLowerCase("tr").includes(s)); });
+});
+// AJAX: aktif/pasif
+$(document).on("change", ".js-toggle-user", function () {
+    const $cb = $(this);
+    Pz.sendJson("POST", "/admin/api/users/" + $cb.data("id") + "/toggle")
+        .done(res => { $cb.prop("checked", res.active).next().text(res.active ? "Aktif" : "Pasif"); Pz.toast(res.message); })
+        .fail(xhr => { $cb.prop("checked", !$cb.prop("checked")); Pz.handleError(xhr); });
+});
+</script>
+</body>
+</html>

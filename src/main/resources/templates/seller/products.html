@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Ürünlerim')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+<main class="container my-4">
+    <div class="row g-4">
+        <div class="col-lg-3"><aside th:replace="~{fragments/layout :: sellerMenu('products')}"></aside></div>
+
+        <!-- ============ VUE 3 BİLEŞENİ: Ürün listesi + stok takibi ============ -->
+        <div class="col-lg-9" id="productApp" v-cloak>
+            <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold mb-0">Ürünlerim <small class="text-muted fs-6">({{ filtered.length }})</small></h4>
+                <div class="d-flex gap-2">
+                    <input class="form-control form-control-sm" placeholder="Ürün ara..." v-model="search" style="max-width:200px">
+                    <select class="form-select form-select-sm" v-model="filter" style="max-width:160px">
+                        <option value="all">Tümü</option><option value="active">Yayında</option>
+                        <option value="passive">Pasif</option><option value="low">Stok &lt; 5</option>
+                    </select>
+                    <a href="/seller/products/new" class="btn btn-brand btn-sm text-nowrap"><i class="bi bi-plus"></i> Yeni</a>
+                </div>
+            </div>
+            <div class="panel-card p-0 table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th class="ps-3">Ürün</th><th>Fiyat</th><th style="width:150px">Stok</th><th>Durum</th><th class="text-end pe-3">İşlem</th></tr></thead>
+                    <tbody>
+                    <tr v-for="p in filtered" v-bind:key="p.id">
+                        <td class="ps-3">
+                            <div class="d-flex gap-2 align-items-center">
+                                <div class="thumb-sm"><img v-if="p.imageUrl" v-bind:src="p.imageUrl" alt=""><i v-else v-bind:class="'bi ' + p.categoryIcon"></i></div>
+                                <div><a v-bind:href="'/product/' + p.id" class="fw-semibold text-dark text-decoration-none">{{ p.name }}</a>
+                                    <div class="small text-muted">{{ p.category }}</div></div>
+                            </div>
+                        </td>
+                        <td class="text-nowrap">{{ money(p.price) }}</td>
+                        <td>
+                            <!-- satır içi stok güncelleme -->
+                            <div class="input-group input-group-sm">
+                                <input type="number" min="0" class="form-control" v-model.number="p.newStock"
+                                       v-bind:class="{ 'border-danger': p.stock === 0, 'border-warning': p.stock > 0 && p.stock < 5 }">
+                                <button class="btn btn-outline-brand" v-if="p.newStock !== p.stock" v-on:click="saveStock(p)" title="Kaydet"><i class="bi bi-check"></i></button>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" v-bind:checked="p.active" v-on:change="toggle(p)">
+                                <span class="small" v-bind:class="p.active ? 'text-success' : 'text-muted'">{{ p.active ? 'Yayında' : 'Pasif' }}</span>
+                            </div>
+                        </td>
+                        <td class="text-end pe-3 text-nowrap">
+                            <a v-bind:href="'/seller/products/' + p.id + '/edit'" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>
+                            <button class="btn btn-sm btn-outline-danger ms-1" v-on:click="remove(p)"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+                <div v-if="!loading && !filtered.length" class="empty-state"><i class="bi bi-box"></i><p>Ürün bulunamadı.</p></div>
+            </div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<th:block th:replace="~{fragments/layout :: vue}"></th:block>
+<script>
+Vue.createApp({
+    data() { return { products: [], search: "", filter: "all", loading: true }; },
+    computed: {
+        filtered() {
+            const s = this.search.toLocaleLowerCase("tr");
+            return this.products.filter(p =>
+                p.name.toLocaleLowerCase("tr").includes(s) &&
+                (this.filter === "all" || (this.filter === "active" && p.active) ||
+                 (this.filter === "passive" && !p.active) || (this.filter === "low" && p.stock < 5)));
+        }
+    },
+    methods: {
+        money: Pz.money,
+        withEdit(p) { return { ...p, newStock: p.stock }; },
+        async load() {
+            this.products = (await Pz.request("GET", "/seller/api/products")).map(this.withEdit);
+            this.loading = false;
+        },
+        replace(updated) {
+            const i = this.products.findIndex(x => x.id === updated.id);
+            if (i >= 0) this.products.splice(i, 1, this.withEdit(updated));
+        },
+        async saveStock(p) {
+            try { const res = await Pz.request("PUT", "/seller/api/products/" + p.id + "/stock", { stock: p.newStock });
+                  this.replace(res.product); Pz.toast(res.message); }
+            catch (e) { Pz.toast(e.message, "error"); p.newStock = p.stock; }
+        },
+        async toggle(p) {
+            try { const res = await Pz.request("POST", "/seller/api/products/" + p.id + "/toggle");
+                  this.replace(res.product); Pz.toast(res.message); }
+            catch (e) { Pz.toast(e.message, "error"); }
+        },
+        async remove(p) {
+            if (!confirm('"' + p.name + '" silinsin mi?')) return;
+            try {
+                const res = await Pz.request("DELETE", "/seller/api/products/" + p.id);
+                Pz.toast(res.message, res.deleted ? "success" : "error");
+                if (res.deleted) this.products = this.products.filter(x => x.id !== p.id);
+                else this.replace({ ...p, active: false });
+            } catch (e) { Pz.toast(e.message, "error"); }
+        }
+    },
+    mounted() { this.load(); }
+}).mount("#productApp");
+</script>
+</body>
+</html>

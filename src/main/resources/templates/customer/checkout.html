@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Ödeme')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container my-4">
+    <h4 class="fw-bold mb-3"><i class="bi bi-credit-card"></i> Ödeme</h4>
+    <form th:action="@{/checkout}" method="post" id="checkoutForm">
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <!-- 1) Adres seçimi -->
+                <div class="panel-card mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">1. Teslimat Adresi</h6>
+                        <a th:href="@{/addresses}" class="small">Adreslerimi yönet</a>
+                    </div>
+                    <div th:if="${#lists.isEmpty(addresses)}" class="alert alert-warning small mb-0">
+                        Kayıtlı adresiniz yok. <a th:href="@{/addresses}">Adres ekleyin</a>, sonra bu sayfaya dönün.
+                    </div>
+                    <label class="d-flex gap-2 border rounded p-2 mb-2 address-option" th:each="a : ${addresses}">
+                        <input class="form-check-input mt-1" type="radio" name="addressId" th:value="${a.id}" th:checked="${a.defaultAddress}" required>
+                        <span>
+                            <strong th:text="${a.title}">Ev</strong>
+                            <span th:if="${a.defaultAddress}" class="badge bg-light text-dark">Varsayılan</span><br>
+                            <small class="text-muted" th:text="${a.oneLine}"></small>
+                        </span>
+                    </label>
+                </div>
+
+                <!-- 2) Kupon -->
+                <div class="panel-card mb-3">
+                    <h6 class="fw-bold">2. İndirim Kuponu</h6>
+                    <div class="input-group">
+                        <input type="text" id="couponInput" class="form-control text-uppercase" placeholder="Örn: HOSGELDIN10" maxlength="20">
+                        <button class="btn btn-outline-brand" type="button" id="applyCoupon">Uygula</button>
+                        <button class="btn btn-outline-secondary d-none" type="button" id="removeCoupon" title="Kuponu kaldır"><i class="bi bi-x"></i></button>
+                    </div>
+                    <div id="couponMsg" class="small mt-1"></div>
+                    <input type="hidden" name="couponCode" id="couponCode">
+                </div>
+
+                <div class="panel-card">
+                    <h6 class="fw-bold">Sepetteki Ürünler</h6>
+                    <div class="d-flex justify-content-between small py-1 border-bottom" th:each="i : ${items}">
+                        <span th:text="${i.quantity} + ' × ' + ${i.product.name}"></span>
+                        <span th:text="${#numbers.formatDecimal(i.lineTotal, 1, 'POINT', 2, 'COMMA')} + ' ₺'"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Canlı güncellenen özet -->
+            <div class="col-lg-5">
+                <div class="panel-card position-sticky" style="top: 16px" id="summary">
+                    <h6 class="fw-bold">Ödeme Özeti</h6>
+                    <div class="d-flex justify-content-between"><span>Ara toplam</span><span id="sSubtotal"></span></div>
+                    <div class="d-flex justify-content-between text-success d-none" id="rowCoupon"><span>Kupon (<span id="sCouponCode"></span>)</span><span id="sCoupon"></span></div>
+                    <div class="d-flex justify-content-between small text-muted"><span>Kargo</span><span>Ücretsiz</span></div>
+                    <hr>
+                    <div class="d-flex justify-content-between fs-5"><strong>Ödenecek</strong><strong class="text-brand" id="sFinal"></strong></div>
+                    <button type="submit" class="btn btn-brand w-100 py-2 mt-3" th:disabled="${#lists.isEmpty(addresses)}">
+                        <i class="bi bi-lock"></i> Siparişi Onayla
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:inline="javascript">
+    const initialQuote = /*[[${quote}]]*/ {};
+</script>
+<script>
+$(function () {
+    let appliedCoupon = "";
+
+    // Özet kutusunu DOM ile güncelle
+    function render(q) {
+        $("#sSubtotal").text(Pz.money(q.subtotal));
+        $("#rowCoupon").toggleClass("d-none", !q.couponCode);
+        $("#sCouponCode").text(q.couponCode || "");
+        $("#sCoupon").text("-" + Pz.money(q.couponDiscount));
+        $("#sFinal").text(Pz.money(q.finalAmount));
+        $("#sFinal").removeClass("badge-bump"); void $("#sFinal")[0].offsetWidth; $("#sFinal").addClass("badge-bump");
+    }
+
+    // Sunucudan anlık hesap iste (AJAX)
+    function requote(code, showMsg) {
+        return $.getJSON("/api/checkout/quote", { coupon: code })
+            .done(res => {
+                render(res.quote);
+                appliedCoupon = res.couponValid ? res.quote.couponCode : "";
+                $("#couponCode").val(appliedCoupon);
+                $("#removeCoupon").toggleClass("d-none", !appliedCoupon);
+                if (showMsg && code) {
+                    $("#couponMsg").removeClass("text-success text-danger")
+                        .addClass(res.couponValid ? "text-success" : "text-danger")
+                        .html((res.couponValid ? "<i class='bi bi-check-circle'></i> " : "<i class='bi bi-x-circle'></i> "))
+                        .append(document.createTextNode(res.message));
+                    $("#couponInput").toggleClass("is-valid", res.couponValid).toggleClass("is-invalid", !res.couponValid);
+                }
+            })
+            .fail(Pz.handleError);
+    }
+
+    $("#applyCoupon").on("click", () => requote($("#couponInput").val().trim(), true));
+    $("#couponInput").on("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#applyCoupon").click(); } })
+                     .on("input", function () { $(this).removeClass("is-valid is-invalid"); });
+    $("#removeCoupon").on("click", function () {
+        $("#couponInput").val("").removeClass("is-valid is-invalid");
+        $("#couponMsg").text("");
+        requote("", false);
+    });
+
+    $("#checkoutForm").on("submit", function (e) {
+        if (!$("input[name=addressId]:checked").length) { e.preventDefault(); Pz.toast("Lütfen adres seçin", "error"); }
+    });
+
+    render(initialQuote);
+});
+</script>
+</body>
+</html>

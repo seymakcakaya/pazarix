@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Üye Ol')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container">
+    <div class="auth-card" style="max-width: 560px">
+        <h3 class="fw-bold text-center mb-1">Üye Ol</h3>
+        <p class="text-center text-muted small mb-4">Alışveriş yapmak ya da mağaza açmak için hesap oluşturun</p>
+
+        <form th:action="@{/register}" th:object="${form}" method="post" id="registerForm" novalidate>
+            <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger small" th:each="e : ${#fields.globalErrors()}" th:text="${e}"></div>
+
+            <!-- Hesap türü seçimi: DOM ile mağaza alanı göster/gizle -->
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="role-option w-100" th:classappend="*{role == 'CUSTOMER'} ? 'selected'">
+                        <input type="radio" class="d-none" th:field="*{role}" value="CUSTOMER">
+                        <i class="bi bi-bag"></i><div class="fw-semibold">Müşteri</div><div class="small text-muted">Alışveriş yap, sipariş ver</div>
+                    </label>
+                </div>
+                <div class="col-6">
+                    <label class="role-option w-100" th:classappend="*{role == 'SELLER'} ? 'selected'">
+                        <input type="radio" class="d-none" th:field="*{role}" value="SELLER">
+                        <i class="bi bi-shop"></i><div class="fw-semibold">Satıcı</div><div class="small text-muted">Mağaza aç, ürün sat</div>
+                    </label>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Ad Soyad</label>
+                <input type="text" class="form-control" th:field="*{fullName}" th:errorclass="is-invalid" required minlength="3">
+                <div class="invalid-feedback" th:errors="*{fullName}">Ad soyad zorunludur</div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">E-posta</label>
+                <input type="email" class="form-control" th:field="*{email}" th:errorclass="is-invalid" required>
+                <div class="invalid-feedback" id="emailFeedback" th:errors="*{email}">Geçerli bir e-posta giriniz</div>
+                <div class="valid-feedback">Bu e-posta kullanılabilir</div>
+            </div>
+            <div class="mb-3" id="storeGroup" th:classappend="*{role != 'SELLER'} ? 'd-none'">
+                <label class="form-label">Mağaza Adı</label>
+                <input type="text" class="form-control" th:field="*{storeName}" th:errorclass="is-invalid" maxlength="60">
+                <div class="invalid-feedback" id="storeFeedback" th:errors="*{storeName}">Mağaza adı zorunludur</div>
+                <div class="valid-feedback">Mağaza adı uygun</div>
+                <div class="form-text">Mağazanız yönetici onayından sonra vitrinde görünür.</div>
+            </div>
+            <div class="row g-2">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Şifre</label>
+                    <input type="password" class="form-control" th:field="*{password}" th:errorclass="is-invalid" required minlength="6">
+                    <div class="form-text">En az 6 karakter</div>
+                    <div class="invalid-feedback" th:errors="*{password}">En az 6 karakter</div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Şifre (tekrar)</label>
+                    <input type="password" class="form-control" th:field="*{passwordConfirm}" th:errorclass="is-invalid" required>
+                    <div class="invalid-feedback" th:errors="*{passwordConfirm}">Şifreler eşleşmiyor</div>
+                </div>
+            </div>
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" th:field="*{terms}" th:errorclass="is-invalid" required>
+                <label class="form-check-label small" th:for="${#ids.prev('terms')}">Kullanım koşullarını ve KVKK metnini okudum, kabul ediyorum.</label>
+                <div class="invalid-feedback" th:errors="*{terms}">Koşulları kabul etmelisiniz</div>
+            </div>
+            <button type="submit" class="btn btn-brand w-100 py-2">Hesap Oluştur</button>
+        </form>
+        <p class="text-center small mt-3 mb-0">Zaten üye misiniz? <a th:href="@{/login}">Giriş yapın</a></p>
+    </div>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+$(function () {
+    // Sunucudan gelen hata işaretini kullanıcı alanı düzenleyince kaldır
+    $("#registerForm input").on("input change", function () { $(this).removeClass("is-invalid is-valid"); });
+
+    // ---- Rol seçimi: kart vurgusu + mağaza alanını göster/gizle (DOM) ----
+    $("input[name=role]").on("change", function () {
+        $(".role-option").removeClass("selected");
+        $(this).closest(".role-option").addClass("selected");
+        $("#storeGroup").toggleClass("d-none", this.value !== "SELLER");
+        $("#storeName").prop("required", this.value === "SELLER");
+    }).filter(":checked").trigger("change");
+
+    // ---- AJAX: e-posta ve mağaza adı müsait mi? ----
+    function checkAvailability($input, url, param, $fb, takenMsg) {
+        const v = $input.val().trim();
+        if (!v || ($input.attr("type") === "email" && !$input[0].checkValidity())) return;
+        $.getJSON(url, { [param]: v }).done(res => {
+            $input.toggleClass("is-invalid", !res.available).toggleClass("is-valid", res.available);
+            if (!res.available) $fb.text(takenMsg);
+        });
+    }
+    $("#email").on("blur", function () {
+        checkAvailability($(this), "/api/public/check-email", "email", $("#emailFeedback"), "Bu e-posta adresi zaten kayıtlı");
+    });
+    $("#storeName").on("blur", function () {
+        checkAvailability($(this), "/api/public/check-store", "name", $("#storeFeedback"), "Bu mağaza adı kullanılıyor");
+    });
+
+    // ---- Şifre eşleşme kontrolü ----
+    $("#passwordConfirm").on("input", function () {
+        const ok = this.value === $("#password").val();
+        this.setCustomValidity(ok ? "" : "Şifreler eşleşmiyor");
+        $(this).toggleClass("is-invalid", !ok && this.value.length > 0);
+    });
+
+    $("#registerForm").on("submit", function (e) {
+        if (!this.checkValidity() || $(this).find(".is-invalid").not("[type=checkbox]").length) {
+            e.preventDefault();
+            Pz.toast("Lütfen formdaki hataları düzeltin", "error");
+        }
+        $(this).addClass("was-validated");
+    });
+});
+</script>
+</body>
+</html>

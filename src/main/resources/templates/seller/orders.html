@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Siparişler')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container my-4">
+    <div class="row g-4">
+        <div class="col-lg-3"><aside th:replace="~{fragments/layout :: sellerMenu('orders')}"></aside></div>
+        <div class="col-lg-9">
+            <h4 class="fw-bold mb-1">Mağazama Gelen Siparişler</h4>
+            <p class="small text-muted">Yalnızca kendi ürünlerinizin kalemlerini görür ve güncellersiniz.</p>
+            <div class="panel-card p-0 table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th class="ps-3">Sipariş</th><th>Müşteri / Adres</th><th>Ürün</th><th>Tutar</th><th>Durum</th><th class="pe-3">Güncelle</th></tr></thead>
+                    <tbody>
+                    <tr th:each="s : ${sales}">
+                        <td class="ps-3"><div class="fw-semibold small" th:text="${s.order.orderNo}"></div>
+                            <div class="small"><a th:href="@{/tracking(no=${s.order.trackingNo})}" th:text="${s.order.trackingNo}"></a></div>
+                            <div class="small text-muted" th:text="${#temporals.format(s.order.createdAt, 'dd.MM.yyyy')}"></div></td>
+                        <td class="small"><span th:text="${s.order.customer.fullName}"></span><br>
+                            <span class="text-muted" th:text="${s.order.shippingAddress.district} + ' / ' + ${s.order.shippingAddress.city}"></span></td>
+                        <td class="small" th:text="${s.quantity} + ' × ' + ${s.product.name}"></td>
+                        <td class="small text-nowrap" th:text="${#numbers.formatDecimal(s.lineTotal, 1, 'POINT', 2, 'COMMA')} + ' ₺'"></td>
+                        <td><span class="badge" th:id="'st-' + ${s.id}" th:classappend="'bg-' + ${s.status.color}" th:text="${s.status.label}"></span></td>
+                        <td class="pe-3">
+                            <select class="form-select form-select-sm js-item-status" th:attr="data-id=${s.id}"
+                                    th:disabled="${s.status.name() == 'DELIVERED' or s.status.name() == 'CANCELLED' or s.status.name() == 'RETURNED'}">
+                                <option th:each="st : ${statuses}" th:if="${st.name() != 'CANCELLED' and st.name() != 'RETURNED'}" th:value="${st.name()}"
+                                        th:text="${st.label}" th:selected="${st == s.status}" th:disabled="${st.ordinal() < s.status.ordinal()}"></option>
+                            </select>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+                <div th:if="${#lists.isEmpty(sales)}" class="empty-state"><i class="bi bi-receipt"></i><p>Henüz sipariş yok.</p></div>
+            </div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+$(document).on("focus", ".js-item-status", function () { $(this).data("prev", this.value); });
+$(document).on("change", ".js-item-status", function () {
+    const $sel = $(this), id = $sel.data("id");
+    Pz.sendJson("PUT", "/seller/api/order-items/" + id + "/status", { status: $sel.val() })
+        .done(res => {
+            $("#st-" + id).attr("class", "badge bg-" + res.statusColor).text(res.statusLabel);
+            // geri alınamaz: önceki seçenekleri kapat
+            $sel.find("option").each(function () { if (this.index < $sel[0].selectedIndex) this.disabled = true; });
+            if (res.status === "DELIVERED") $sel.prop("disabled", true);
+            Pz.toast(res.message + " · Sipariş: " + res.orderStatusLabel);
+        })
+        .fail(xhr => { $sel.val($sel.data("prev")); Pz.handleError(xhr); });
+});
+</script>
+</body>
+</html>

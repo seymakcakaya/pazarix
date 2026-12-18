@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Anasayfa')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container my-4">
+    <th:block th:if="${selectedCategory == null and q == null}">
+    <!-- Pastel kategori kutuları -->
+    <section class="row g-3 mb-4">
+        <div class="col-4 col-md-2" th:each="c, st : ${navCategories}">
+            <a th:href="@{/(category=${c.id})}" class="cat-tile" th:classappend="'pastel-' + ${st.index % 6}">
+                <i th:class="'bi ' + ${c.icon}"></i><span th:text="${c.name}">Kategori</span>
+            </a>
+        </div>
+    </section>
+    </th:block>
+
+    <div class="row g-4">
+        <!-- Filtre paneli: değişiklikte jQuery AJAX ile ürün ızgarası yenilenir -->
+        <aside class="col-lg-3">
+            <form id="filterForm" class="filter-card" th:action="@{/}" method="get">
+                <h6 class="fw-bold mb-3"><i class="bi bi-funnel"></i> Filtrele</h6>
+                <input type="hidden" name="q" th:value="${q}">
+                <label class="form-label small fw-semibold">Kategori</label>
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="category" value="" id="cat0" th:checked="${selectedCategory == null}">
+                        <label class="form-check-label" for="cat0">Tümü</label>
+                    </div>
+                    <div class="form-check" th:each="c : ${navCategories}">
+                        <input class="form-check-input" type="radio" name="category" th:value="${c.id}" th:id="'cat' + ${c.id}"
+                               th:checked="${selectedCategory == c.id}">
+                        <label class="form-check-label" th:for="'cat' + ${c.id}"><i th:class="'bi ' + ${c.icon}"></i> <span th:text="${c.name}"></span></label>
+                    </div>
+                </div>
+                <label class="form-label small fw-semibold">Fiyat Aralığı (₺)</label>
+                <div class="d-flex gap-2 mb-3">
+                    <input type="number" min="0" name="min" class="form-control form-control-sm" placeholder="En az" th:value="${min}">
+                    <input type="number" min="0" name="max" class="form-control form-control-sm" placeholder="En çok" th:value="${max}">
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" name="inStock" value="true" id="inStock" th:checked="${inStock}">
+                    <label class="form-check-label small" for="inStock">Sadece stoktakiler</label>
+                </div>
+                <label class="form-label small fw-semibold">Sıralama</label>
+                <select name="sort" class="form-select form-select-sm mb-3">
+                    <option value="newest" th:selected="${sort == 'newest'}">En yeni</option>
+                    <option value="price_asc" th:selected="${sort == 'price_asc'}">Fiyat (artan)</option>
+                    <option value="price_desc" th:selected="${sort == 'price_desc'}">Fiyat (azalan)</option>
+                    <option value="name" th:selected="${sort == 'name'}">İsme göre</option>
+                </select>
+                <button type="button" id="resetFilters" class="btn btn-outline-secondary btn-sm w-100">Filtreleri temizle</button>
+            </form>
+        </aside>
+
+        <section class="col-lg-9">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h5 class="fw-bold mb-0" id="gridTitle"
+                    th:text="${q != null and !#strings.isEmpty(q)} ? '&quot;' + ${q} + '&quot; için sonuçlar' : 'Tüm Ürünler'">Tüm Ürünler</h5>
+            </div>
+            <div id="productGrid">
+                <div th:replace="~{fragments/product-grid :: grid}"></div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+    // ---- Canlı filtreleme: form değişince AJAX ile sadece ızgara HTML'i çekilir ----
+    $(function () {
+        const $form = $("#filterForm"), $grid = $("#productGrid");
+        let timer;
+
+        function reload() {
+            const query = $form.find(":input").filter(function () { return this.value !== ""; }).serialize();
+            $grid.addClass("grid-loading");
+            $.get("/products/fragment", query)
+                .done(html => {
+                    $grid.html(html);
+                    // adres çubuğunu da güncelle (sayfa yenilenmeden)
+                    history.replaceState(null, "", "/" + (query ? "?" + query : ""));
+                })
+                .fail(Pz.handleError)
+                .always(() => $grid.removeClass("grid-loading"));
+        }
+
+        $form.on("change", "input[type=radio], input[type=checkbox], select", reload);
+        $form.on("input", "input[type=number]", function () { clearTimeout(timer); timer = setTimeout(reload, 400); });
+        $form.on("submit", e => { e.preventDefault(); reload(); });
+        $("#resetFilters").on("click", function () {
+            $form[0].reset();
+            $form.find("input[type=number], input[name=q]").val("");
+            $("#cat0").prop("checked", true);
+            $("#inStock").prop("checked", false);
+            $("#gridTitle").text("Tüm Ürünler");
+            reload();
+        });
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sepetim')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<!-- ============ VUE 3 BİLEŞENİ: Sepet ============ -->
+<main class="container my-4" id="cartApp" v-cloak>
+    <h4 class="fw-bold mb-3"><i class="bi bi-cart3"></i> Sepetim <small class="text-muted fs-6" v-if="items.length">({{ count }} ürün)</small></h4>
+
+    <div v-if="loading" class="text-center py-5"><div class="spinner-border text-secondary"></div></div>
+
+    <div v-else-if="!items.length" class="empty-state panel-card">
+        <i class="bi bi-cart-x"></i>
+        <p>Sepetiniz boş.</p>
+        <a href="/" class="btn btn-brand">Alışverişe başla</a>
+    </div>
+
+    <div v-else class="row g-4">
+        <div class="col-lg-8">
+            <div class="panel-card">
+                <transition-group name="list" tag="div">
+                    <div v-for="item in items" v-bind:key="item.id" class="d-flex gap-3 align-items-center border-bottom py-3">
+                        <div class="thumb-sm" style="width:64px;height:64px;font-size:1.6rem">
+                            <img v-if="item.product.imageUrl" v-bind:src="item.product.imageUrl" alt="">
+                            <i v-else v-bind:class="'bi ' + item.product.categoryIcon"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <a v-bind:href="'/product/' + item.product.id" class="fw-semibold text-decoration-none text-dark">{{ item.product.name }}</a>
+                            <div class="small text-muted">{{ item.product.store }} · Birim: {{ money(item.product.price) }}</div>
+                            <div v-if="!item.purchasable" class="small text-danger">Bu ürün artık satışta değil</div>
+                            <div v-else-if="item.quantity >= item.product.stock" class="small text-warning">Stoktaki son ürünler</div>
+                        </div>
+                        <div class="input-group input-group-sm" style="width:120px">
+                            <button class="btn btn-outline-secondary" v-on:click="setQty(item, item.quantity - 1)" v-bind:disabled="item.quantity <= 1 || busy">−</button>
+                            <input class="form-control text-center" v-bind:value="item.quantity" readonly>
+                            <button class="btn btn-outline-secondary" v-on:click="setQty(item, item.quantity + 1)" v-bind:disabled="item.quantity >= item.product.stock || busy">+</button>
+                        </div>
+                        <div class="fw-bold text-end" style="width:110px">{{ money(item.lineTotal) }}</div>
+                        <button class="btn btn-link text-danger" v-on:click="remove(item)" v-bind:disabled="busy" title="Kaldır"><i class="bi bi-trash"></i></button>
+                    </div>
+                </transition-group>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="panel-card">
+                <h6 class="fw-bold">Sipariş Özeti</h6>
+                <div class="d-flex justify-content-between"><span>Ara toplam</span><strong>{{ money(subtotal) }}</strong></div>
+                <div class="d-flex justify-content-between small text-muted"><span>Kargo</span><span>Ücretsiz</span></div>
+                <hr>
+                <p class="small text-muted mb-3"><i class="bi bi-ticket-perforated"></i> Kuponunuzu ödeme adımında kullanabilirsiniz.</p>
+                <a href="/checkout" class="btn btn-brand w-100 py-2" v-bind:class="{disabled: hasUnavailable}">Ödemeye Geç <i class="bi bi-arrow-right"></i></a>
+                <div v-if="hasUnavailable" class="small text-danger mt-2">Satışta olmayan ürünleri sepetten çıkarın.</div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<th:block th:replace="~{fragments/layout :: vue}"></th:block>
+<script>
+Vue.createApp({
+    data() {
+        return { items: [], subtotal: 0, count: 0, loading: true, busy: false };
+    },
+    computed: {
+        hasUnavailable() { return this.items.some(i => !i.purchasable); }
+    },
+    methods: {
+        money: Pz.money,
+        apply(state) {               // sunucudan gelen sepet durumunu reaktif veriye yaz
+            this.items = state.items;
+            this.subtotal = state.subtotal;
+            this.count = state.cartCount;
+            Pz.updateCartBadge(state.cartCount);   // header sayacı
+        },
+        async load() {
+            try { this.apply(await Pz.request("GET", "/api/cart")); }
+            catch (e) { Pz.toast(e.message, "error"); }
+            finally { this.loading = false; }
+        },
+        async setQty(item, qty) {
+            this.busy = true;
+            try { this.apply(await Pz.request("PUT", "/api/cart/" + item.id, { quantity: qty })); }
+            catch (e) { Pz.toast(e.message, "error"); }
+            finally { this.busy = false; }
+        },
+        async remove(item) {
+            this.busy = true;
+            try { this.apply(await Pz.request("DELETE", "/api/cart/" + item.id)); Pz.toast("Ürün sepetten çıkarıldı"); }
+            catch (e) { Pz.toast(e.message, "error"); }
+            finally { this.busy = false; }
+        }
+    },
+    mounted() { this.load(); }
+}).mount("#cartApp");
+</script>
+</body>
+</html>

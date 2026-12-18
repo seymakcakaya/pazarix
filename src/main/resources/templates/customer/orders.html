@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Siparişlerim')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+<main class="container my-4">
+    <h4 class="fw-bold mb-3"><i class="bi bi-box-seam"></i> Siparişlerim</h4>
+    <div th:if="${#lists.isEmpty(orders)}" class="empty-state panel-card">
+        <i class="bi bi-box"></i><p>Henüz siparişiniz yok.</p><a th:href="@{/}" class="btn btn-brand">Alışverişe başla</a>
+    </div>
+    <div class="panel-card mb-3" th:each="o : ${orders}">
+        <div class="d-flex flex-wrap justify-content-between gap-2 align-items-center">
+            <div>
+                <a th:href="@{/orders/{id}(id=${o.id})}" class="fw-bold text-decoration-none" th:text="${o.orderNo}">PZX</a>
+                <div class="small text-muted" th:text="${#temporals.format(o.createdAt, 'dd.MM.yyyy HH:mm')} + ' · ' + ${o.itemCount} + ' ürün'"></div>
+            </div>
+            <div class="text-end">
+                <div class="fw-bold" th:text="${#numbers.formatDecimal(o.finalAmount, 1, 'POINT', 2, 'COMMA')} + ' ₺'"></div>
+                <span class="badge" th:classappend="'bg-' + ${o.status.color}" th:id="'status-' + ${o.id}" th:text="${o.status.label}"></span>
+            </div>
+        </div>
+        <div class="small text-muted mt-2">
+            <span th:each="i, st : ${o.items}" th:text="${i.product.name} + (${st.last} ? '' : ', ')"></span>
+        </div>
+        <div class="mt-2 d-flex gap-2">
+            <a th:href="@{/orders/{id}(id=${o.id})}" class="btn btn-outline-secondary btn-sm">Detay</a>
+            <a th:if="${o.status.name() != 'CANCELLED'}" th:href="@{/tracking(no=${o.trackingNo})}" class="btn btn-outline-brand btn-sm"><i class="bi bi-truck"></i> Kargo Takip</a>
+            <button th:if="${o.status.name() == 'PREPARING'}" class="btn btn-outline-danger btn-sm js-cancel" th:attr="data-id=${o.id}">İptal Et</button>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+$(document).on("click", ".js-cancel", function () {
+    if (!confirm("Siparişi iptal etmek istediğinize emin misiniz?")) return;
+    const $btn = $(this), id = $btn.data("id");
+    Pz.sendJson("POST", "/api/orders/" + id + "/cancel")
+        .done(res => {
+            $("#status-" + id).attr("class", "badge bg-" + res.statusColor).text(res.statusLabel);
+            $btn.remove();
+            Pz.toast(res.message);
+        })
+        .fail(Pz.handleError);
+});
+</script>
+</body>
+</html>

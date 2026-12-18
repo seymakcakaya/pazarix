@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Giriş Yap')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container">
+    <div class="auth-card">
+        <h3 class="fw-bold text-center mb-1">Giriş Yap</h3>
+        <p class="text-center text-muted small mb-4">Pazarix hesabınızla devam edin</p>
+
+        <div th:if="${success}" class="alert alert-success small" th:text="${success}"></div>
+        <div th:if="${param.error != null and param.error[0] == 'disabled'}" class="alert alert-warning small">
+            <i class="bi bi-slash-circle"></i> Hesabınız yönetici tarafından pasif yapılmış.
+        </div>
+        <div th:if="${param.error != null and param.error[0] != 'disabled'}" class="alert alert-danger small">
+            <i class="bi bi-exclamation-triangle"></i> E-posta veya şifre hatalı.
+        </div>
+        <div th:if="${param.logout}" class="alert alert-info small">Çıkış yaptınız.</div>
+
+        <!-- Spring Security bu formu POST /login ile işler (CSRF gizli alanı Thymeleaf tarafından eklenir) -->
+        <form th:action="@{/login}" method="post" id="loginForm" novalidate>
+            <div class="mb-3">
+                <label class="form-label" for="email">E-posta</label>
+                <input type="email" class="form-control" id="email" name="email" required autofocus
+                       th:value="${registeredEmail}">
+                <div class="invalid-feedback">Geçerli bir e-posta giriniz</div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="password">Şifre</label>
+                <div class="input-group">
+                    <input type="password" class="form-control" id="password" name="password" required minlength="6">
+                    <button class="btn btn-outline-secondary" type="button" id="togglePwd" aria-label="Şifreyi göster"><i class="bi bi-eye"></i></button>
+                    <div class="invalid-feedback">Şifre en az 6 karakter</div>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-brand w-100 py-2">Giriş Yap</button>
+        </form>
+        <p class="text-center small mt-3 mb-0">Hesabınız yok mu? <a th:href="@{/register}">Üye olun</a></p>
+    </div>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+$(function () {
+    // DOM: şifre göster/gizle
+    $("#togglePwd").on("click", function () {
+        const $p = $("#password"), show = $p.attr("type") === "password";
+        $p.attr("type", show ? "text" : "password");
+        $(this).find("i").toggleClass("bi-eye bi-eye-slash");
+    });
+    // İstemci tarafı doğrulama (Bootstrap)
+    $("#loginForm").on("submit", function (e) {
+        if (!this.checkValidity()) { e.preventDefault(); }
+        $(this).addClass("was-validated");
+    });
+});
+</script>
+</body>
+</html>

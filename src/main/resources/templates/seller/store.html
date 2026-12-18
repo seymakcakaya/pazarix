@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Mağaza Profili')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+<main class="container my-4">
+    <div class="row g-4">
+        <div class="col-lg-3"><aside th:replace="~{fragments/layout :: sellerMenu('store')}"></aside></div>
+        <div class="col-lg-9">
+            <div class="panel-card">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0">Mağaza Profili</h5>
+                    <span class="badge" th:classappend="${store.approved} ? 'bg-success' : 'bg-warning text-dark'"
+                          th:text="${store.approved} ? 'Onaylı' : 'Onay bekliyor'"></span>
+                </div>
+                <form th:action="@{/seller/store}" method="post" class="mt-3">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label">Mağaza Adı</label>
+                            <input class="form-control" name="storeName" th:value="${store.storeName}" required minlength="2" maxlength="60">
+                            <label class="form-label mt-3">Açıklama</label>
+                            <textarea class="form-control" name="description" rows="4" maxlength="500" th:text="${store.description}"></textarea>
+                            <a class="small d-block mt-2" th:href="@{/store/{id}(id=${store.id})}">Mağaza sayfamı gör →</a>
+                        </div>
+                    </div>
+                    <button class="btn btn-brand mt-3" type="submit">Kaydet</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

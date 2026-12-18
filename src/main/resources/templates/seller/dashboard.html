@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Satıcı Paneli')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+<main class="container my-4">
+    <div class="row g-4">
+        <div class="col-lg-3"><aside th:replace="~{fragments/layout :: sellerMenu('dash')}"></aside></div>
+        <div class="col-lg-9">
+            <h4 class="fw-bold mb-1" th:text="${store.storeName}">Mağaza</h4>
+            <div th:unless="${store.approved}" class="alert alert-warning">
+                <i class="bi bi-hourglass-split"></i> Mağazanız <strong>yönetici onayı bekliyor</strong>. Ürün ekleyebilirsiniz; onaydan sonra vitrinde görünecek.
+            </div>
+            <div class="row g-3 my-2">
+                <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="icon"><i class="bi bi-box"></i></div><div><div class="small text-muted">Ürün</div><div class="value" th:text="${productCount}">0</div></div></div></div>
+                <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="icon"><i class="bi bi-receipt"></i></div><div><div class="small text-muted">Sipariş</div><div class="value" th:text="${orderCount}">0</div></div></div></div>
+                <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="icon"><i class="bi bi-hourglass"></i></div><div><div class="small text-muted">Hazırlanacak</div><div class="value" th:text="${pendingItems}">0</div></div></div></div>
+                <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="icon"><i class="bi bi-cash-coin"></i></div><div><div class="small text-muted">Toplam Satış</div><div class="value fs-6" th:text="${#numbers.formatDecimal(totalSales, 1, 'POINT', 2, 'COMMA')} + ' ₺'">0</div></div></div></div>
+            </div>
+            <div class="row g-3 mb-3" th:if="${pendingReturns > 0}">
+                <div class="col-md-6" th:if="${pendingReturns > 0}">
+                    <a th:href="@{/seller/returns}" class="alert alert-warning d-block text-decoration-none mb-0">
+                        <i class="bi bi-arrow-counterclockwise"></i> <strong th:text="${pendingReturns}">0</strong> iade talebi kararınızı bekliyor →</a>
+                </div>
+            </div>
+            <div class="row g-3">
+                <div class="col-lg-7">
+                    <div class="panel-card">
+                        <h6 class="fw-bold">Son Satışlar</h6>
+                        <table class="table table-sm align-middle mb-0">
+                            <thead><tr><th>Sipariş</th><th>Ürün</th><th>Adet</th><th>Durum</th></tr></thead>
+                            <tbody><tr th:each="s : ${recentSales}">
+                                <td class="small" th:text="${s.order.orderNo}"></td><td class="small" th:text="${s.product.name}"></td>
+                                <td th:text="${s.quantity}"></td>
+                                <td><span class="badge" th:classappend="'bg-' + ${s.status.color}" th:text="${s.status.label}"></span></td></tr></tbody>
+                        </table>
+                        <p th:if="${#lists.isEmpty(recentSales)}" class="small text-muted mb-0">Henüz satış yok.</p>
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    <div class="panel-card">
+                        <h6 class="fw-bold"><i class="bi bi-exclamation-triangle text-warning"></i> Stok Uyarısı (&lt; 5)</h6>
+                        <div class="d-flex justify-content-between small border-bottom py-1" th:each="p : ${lowStock}">
+                            <a th:href="@{/seller/products/{id}/edit(id=${p.id})}" th:text="${p.name}"></a>
+                            <span class="badge" th:classappend="${p.stock == 0} ? 'bg-danger' : 'bg-warning text-dark'" th:text="${p.stock}"></span>
+                        </div>
+                        <p th:if="${#lists.isEmpty(lowStock)}" class="small text-muted mb-0">Tüm ürünlerin stoğu yeterli.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

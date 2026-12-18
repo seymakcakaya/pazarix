@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Kategoriler')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container my-4">
+    <div class="row g-4">
+        <div class="col-lg-3"><aside th:replace="~{fragments/layout :: adminMenu('categories')}"></aside></div>
+
+
+        <div class="col-lg-9" id="categoryApp" v-cloak>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold mb-0">Kategoriler</h4>
+                <button class="btn btn-brand" v-on:click="openNew"><i class="bi bi-plus"></i> Yeni Kategori</button>
+            </div>
+            <div class="row g-4">
+                <div v-bind:class="form ? 'col-md-7' : 'col-12'">
+                    <div class="panel-card p-0">
+                        <table class="table align-middle mb-0">
+                            <thead><tr><th class="ps-3">Kategori</th><th>Ürün</th><th class="text-end pe-3">İşlem</th></tr></thead>
+                            <tbody>
+                            <tr v-for="c in categories" v-bind:key="c.id" v-bind:class="{ 'table-active': form && form.id === c.id }">
+                                <td class="ps-3"><i v-bind:class="'bi ' + c.icon + ' text-brand me-2'"></i><strong>{{ c.name }}</strong>
+                                    <div class="small text-muted">{{ c.description }}</div></td>
+                                <td>{{ c.productCount }}</td>
+                                <td class="text-end pe-3 text-nowrap">
+                                    <button class="btn btn-sm btn-outline-secondary" v-on:click="edit(c)"><i class="bi bi-pencil"></i></button>
+                                    <button class="btn btn-sm btn-outline-danger ms-1" v-on:click="remove(c)" v-bind:title="c.productCount ? 'Ürünü olan kategori silinemez' : 'Sil'"><i class="bi bi-trash"></i></button>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="col-md-5" v-if="form">
+                    <div class="panel-card">
+                        <h6 class="fw-bold">{{ form.id ? 'Kategoriyi Düzenle' : 'Yeni Kategori' }}</h6>
+                        <label class="form-label small">Ad</label>
+                        <input class="form-control mb-2" v-model.trim="form.name" maxlength="40">
+                        <label class="form-label small">Açıklama</label>
+                        <textarea class="form-control mb-2" rows="2" v-model.trim="form.description"></textarea>
+                        <label class="form-label small">İkon</label>
+                        <div class="d-flex flex-wrap gap-1 mb-3">
+                            <button v-for="i in icons" v-bind:key="i" type="button" class="btn btn-sm"
+                                    v-bind:class="form.icon === i ? 'btn-brand' : 'btn-light'" v-on:click="form.icon = i"><i v-bind:class="'bi ' + i"></i></button>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-brand" v-on:click="save" v-bind:disabled="form.name.length < 2 || busy">Kaydet</button>
+                            <button class="btn btn-light" v-on:click="form = null">Vazgeç</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<th:block th:replace="~{fragments/layout :: vue}"></th:block>
+<script>
+Vue.createApp({
+    data() {
+        return {
+            categories: [], form: null, busy: false,
+            icons: ["bi-tag", "bi-laptop", "bi-phone", "bi-bag-heart", "bi-house-heart", "bi-droplet-half", "bi-bicycle",
+                    "bi-basket", "bi-book", "bi-controller", "bi-gift", "bi-camera", "bi-music-note-beamed", "bi-tools", "bi-balloon-heart"]
+        };
+    },
+    methods: {
+        async load() { this.categories = await Pz.request("GET", "/admin/api/categories"); },
+        openNew() { this.form = { id: null, name: "", description: "", icon: "bi-tag" }; },
+        edit(c) { this.form = { id: c.id, name: c.name, description: c.description || "", icon: c.icon }; },
+        async save() {
+            this.busy = true;
+            try {
+                const res = this.form.id
+                    ? await Pz.request("PUT", "/admin/api/categories/" + this.form.id, this.form)
+                    : await Pz.request("POST", "/admin/api/categories", this.form);
+                Pz.toast(res.message); this.form = null; await this.load();
+            } catch (e) { Pz.toast(e.message, "error"); }
+            finally { this.busy = false; }
+        },
+        async remove(c) {
+            if (!confirm('"' + c.name + '" kategorisi silinsin mi?')) return;
+            try { Pz.toast((await Pz.request("DELETE", "/admin/api/categories/" + c.id)).message); await this.load(); }
+            catch (e) { Pz.toast(e.message, "error"); }
+        }
+    },
+    mounted() { this.load(); }
+}).mount("#categoryApp");
+</script>
+</body>
+</html>

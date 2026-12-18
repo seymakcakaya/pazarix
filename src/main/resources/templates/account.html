@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Hesap Bilgilerim')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+<main class="container my-4">
+<div class="row g-4">
+    <!-- Satıcı ve admin kendi panel menüsünü görür; müşteride menü yok, içerik ortalanır -->
+    <div class="col-lg-3" sec:authorize="hasAnyRole('SELLER','ADMIN')">
+        <th:block sec:authorize="hasRole('SELLER')"><aside th:replace="~{fragments/layout :: sellerMenu('account')}"></aside></th:block>
+        <th:block sec:authorize="hasRole('ADMIN')"><aside th:replace="~{fragments/layout :: adminMenu('account')}"></aside></th:block>
+    </div>
+    <div th:class="${#authorization.expression('hasRole(''CUSTOMER'')')} ? 'col-lg-9 mx-auto' : 'col-lg-9'">
+    <h4 class="fw-bold mb-3"><i class="bi bi-person-gear"></i> Hesap Bilgilerim</h4>
+    <div class="row g-3">
+
+        <!-- 1) Ad soyad + telefon -->
+        <div class="col-md-6">
+            <div class="panel-card h-100">
+                <h6 class="fw-bold mb-3">Kişisel Bilgiler</h6>
+                <form th:action="@{/account}" method="post" class="needs-validation" novalidate>
+                    <div class="mb-3">
+                        <label class="form-label">E-posta</label>
+                        <input type="email" class="form-control" th:value="${user.email}" disabled>
+                        <div class="form-text">E-posta giriş adınız olduğu için değiştirilemez.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Ad Soyad</label>
+                        <input type="text" name="fullName" class="form-control" th:value="${user.fullName}"
+                               required minlength="3" maxlength="80">
+                        <div class="invalid-feedback">Ad soyad en az 3 karakter olmalıdır</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Telefon <span class="text-muted small">(isteğe bağlı)</span></label>
+                        <input type="tel" name="phone" class="form-control" th:value="${user.phone}"
+                               maxlength="20" pattern="[0-9 +\(\)\-]{10,20}" placeholder="05xx xxx xx xx">
+                        <div class="invalid-feedback">Geçerli bir telefon numarası giriniz</div>
+                    </div>
+                    <div class="small text-muted mb-3">
+                        Hesap türü: <strong th:text="${user.role.displayName}">Müşteri</strong> ·
+                        Üyelik: <span th:text="${#temporals.format(user.createdAt, 'dd.MM.yyyy')}"></span>
+                    </div>
+                    <button type="submit" class="btn btn-brand w-100">Bilgilerimi Kaydet</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 2) Şifre değiştirme -->
+        <div class="col-md-6">
+            <div class="panel-card h-100">
+                <h6 class="fw-bold mb-3">Şifre Değiştir</h6>
+                <form th:action="@{/account/password}" method="post" id="passwordForm" class="needs-validation" novalidate>
+                    <div class="mb-3">
+                        <label class="form-label">Mevcut Şifre</label>
+                        <input type="password" name="currentPassword" class="form-control" required autocomplete="current-password">
+                        <div class="invalid-feedback">Mevcut şifrenizi giriniz</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Yeni Şifre</label>
+                        <input type="password" name="newPassword" id="newPassword" class="form-control" required minlength="6" autocomplete="new-password">
+                        <div class="invalid-feedback">En az 6 karakter</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Yeni Şifre (tekrar)</label>
+                        <input type="password" name="newPasswordConfirm" id="newPasswordConfirm" class="form-control" required autocomplete="new-password">
+                        <div class="invalid-feedback">Şifreler eşleşmiyor</div>
+                    </div>
+                    <button type="submit" class="btn btn-outline-brand w-100">Şifreyi Değiştir</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    </div>
+</div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+$(function () {
+    // Yeni şifre tekrarı eşleşiyor mu? (DOM)
+    $("#newPassword, #newPasswordConfirm").on("input", function () {
+        const c = $("#newPasswordConfirm")[0];
+        c.setCustomValidity(c.value === $("#newPassword").val() ? "" : "Şifreler eşleşmiyor");
+    });
+    // Bootstrap istemci doğrulaması: hatalıysa form gönderilmez
+    $(".needs-validation").on("submit", function (e) {
+        if (!this.checkValidity()) e.preventDefault();
+        $(this).addClass("was-validated");
+    });
+});
+</script>
+</body>
+</html>

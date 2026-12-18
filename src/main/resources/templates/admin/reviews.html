@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Yorum Moderasyonu')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container my-4">
+    <div class="row g-4">
+        <div class="col-lg-3"><aside th:replace="~{fragments/layout :: adminMenu('reviews')}"></aside></div>
+        <div class="col-lg-9">
+            <h4 class="fw-bold mb-3">Yorum Moderasyonu (<span id="rc" th:text="${#lists.size(reviews)}"></span>)</h4>
+            <div class="panel-card">
+                <div class="review d-flex gap-3" th:each="r : ${reviews}">
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between">
+                            <a th:href="@{/product/{id}(id=${r.product.id})}" class="fw-semibold" th:text="${r.product.name}"></a>
+                            <small class="text-muted" th:text="${#temporals.format(r.createdAt, 'dd.MM.yyyy HH:mm')}"></small>
+                        </div>
+                        <span th:replace="~{fragments/layout :: stars(${r.rating})}"></span>
+                        <span class="small text-muted" th:text="'— ' + ${r.user.fullName} + ' · ' + ${r.product.store.storeName}"></span>
+                        <p class="mb-0 small" th:text="${r.comment}"></p>
+                    </div>
+                    <button class="btn btn-sm btn-outline-danger align-self-center js-del" th:attr="data-id=${r.id}"><i class="bi bi-trash"></i></button>
+                </div>
+                <p th:if="${#lists.isEmpty(reviews)}" class="text-muted small mb-0">Yorum yok.</p>
+            </div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+$(document).on("click", ".js-del", function () {
+    if (!confirm("Bu yorum silinsin mi?")) return;
+    const $r = $(this).closest(".review");
+    Pz.sendJson("DELETE", "/admin/api/reviews/" + $(this).data("id"))
+        .done(res => {
+            $r.addClass("row-removing");
+            setTimeout(() => { $r.remove(); $("#rc").text($(".review").length); }, 400);
+            Pz.toast(res.message);
+        })
+        .fail(Pz.handleError);
+});
+</script>
+</body>
+</html>

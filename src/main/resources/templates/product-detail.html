@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head(${product.name})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container my-4">
+    <nav class="small mb-3">
+        <a th:href="@{/}">Anasayfa</a> ›
+        <a th:href="@{/(category=${product.category.id})}" th:text="${product.category.name}">Kategori</a> ›
+        <span class="text-muted" th:text="${product.name}"></span>
+    </nav>
+
+    <div th:unless="${product.purchasable}" class="alert alert-warning">
+        <i class="bi bi-eye-slash"></i> Bu ürün şu anda vitrinde görünmüyor (ürün pasif veya mağaza onaysız). Sadece siz görebilirsiniz.
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-5">
+            <div class="product-img detail-img position-relative">
+                <img th:if="${product.imageUrl}" th:src="${product.imageUrl}" th:alt="${product.name}" onerror="this.remove()">
+                <i th:class="'bi ' + ${product.category.icon}"></i>
+            </div>
+        </div>
+        <div class="col-md-7">
+            <div class="panel-card">
+                <a class="small text-decoration-none" th:href="@{/store/{id}(id=${product.store.id})}">
+                    <i class="bi bi-shop"></i> <span th:text="${product.store.storeName}"></span>
+                </a>
+                <h2 class="fw-bold mt-1" th:text="${product.name}">Ürün adı</h2>
+                <div class="mb-2" id="ratingSummary">
+                    <th:block th:if="${rating != null}">
+                        <span th:replace="~{fragments/layout :: stars(${rating.average})}"></span>
+                        <strong th:text="${#numbers.formatDecimal(rating.average, 1, 1)}">4.5</strong>
+                        <span class="text-muted" th:text="'(' + ${rating.count} + ' değerlendirme)'"></span>
+                    </th:block>
+                    <span th:if="${rating == null}" class="text-muted">Henüz değerlendirme yok</span>
+                </div>
+                <div class="price fs-2" th:text="${#numbers.formatDecimal(product.price, 1, 'POINT', 2, 'COMMA')} + ' ₺'">0 ₺</div>
+                <p class="mt-3" th:text="${product.description}">Açıklama</p>
+                <p class="small">
+                    <span th:if="${product.stock > 10}" class="text-success"><i class="bi bi-check-circle"></i> Stokta</span>
+                    <span th:if="${product.stock > 0 and product.stock <= 10}" class="text-warning"><i class="bi bi-exclamation-circle"></i> Son <span th:text="${product.stock}"></span> ürün!</span>
+                    <span th:if="${product.stock == 0}" class="text-danger"><i class="bi bi-x-circle"></i> Stokta yok</span>
+                </p>
+
+                <div class="d-flex gap-2 align-items-center" sec:authorize="!hasAnyRole('ADMIN','SELLER')">
+                    <!-- DOM: adet arttır / azalt -->
+                    <div class="input-group" style="width: 140px">
+                        <button class="btn btn-outline-secondary js-qty" type="button" data-step="-1">−</button>
+                        <input id="qty" type="number" class="form-control text-center" value="1" min="1" th:max="${product.stock}">
+                        <button class="btn btn-outline-secondary js-qty" type="button" data-step="1">+</button>
+                    </div>
+                    <button class="btn btn-brand btn-lg flex-grow-1 js-add-cart" th:attr="data-id=${product.id}"
+                            data-qty-input="#qty" th:disabled="${product.stock == 0 or !product.purchasable}">
+                        <i class="bi bi-cart-plus"></i> Sepete Ekle
+                    </button>
+                    <button sec:authorize="hasRole('CUSTOMER')" class="btn btn-outline-danger btn-lg js-fav position-static"
+                            th:attr="data-id=${product.id}" th:classappend="${favIds.contains(product.id)} ? 'active'">
+                        <i class="bi" th:classappend="${favIds.contains(product.id)} ? 'bi-heart-fill' : 'bi-heart'"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== Değerlendirmeler ===== -->
+    <div class="row g-4 mt-1">
+        <div class="col-lg-7">
+            <div class="panel-card">
+                <h5 class="fw-bold">Değerlendirmeler (<span id="reviewCount" th:text="${#lists.size(reviews)}">0</span>)</h5>
+                <div id="reviewList">
+                    <div class="review" th:each="r : ${reviews}" th:attr="data-id=${r.id}">
+                        <div class="d-flex justify-content-between">
+                            <strong th:text="${r.user.fullName}">Ad</strong>
+                            <small class="text-muted" th:text="${#temporals.format(r.createdAt, 'dd.MM.yyyy HH:mm')}"></small>
+                        </div>
+                        <span th:replace="~{fragments/layout :: stars(${r.rating})}"></span>
+                        <p class="mb-0 mt-1" th:text="${r.comment}"></p>
+                        <button sec:authorize="hasRole('ADMIN')" class="btn btn-link btn-sm text-danger p-0 js-del-review"
+                                th:attr="data-id=${r.id}"><i class="bi bi-trash"></i> Yorumu sil (moderasyon)</button>
+                    </div>
+                </div>
+                <p id="noReviews" class="text-muted" th:classappend="${!#lists.isEmpty(reviews)} ? 'd-none'">İlk yorumu siz yapın!</p>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="panel-card" sec:authorize="hasRole('CUSTOMER')">
+                <h6 class="fw-bold">Ürünü Değerlendir</h6>
+                <div th:if="${alreadyReviewed}" class="text-muted small">Bu ürünü zaten değerlendirdiniz. Teşekkürler!</div>
+                <form id="reviewForm" th:unless="${alreadyReviewed}" th:attr="data-product=${product.id}">
+                    <!-- Dinamik yıldız puanlama (DOM: hover + click) -->
+                    <div class="rating-input mb-2" id="ratingInput">
+                        <i class="bi bi-star-fill" data-v="1"></i><i class="bi bi-star-fill" data-v="2"></i><i class="bi bi-star-fill" data-v="3"></i><i class="bi bi-star-fill" data-v="4"></i><i class="bi bi-star-fill" data-v="5"></i>
+                        <span id="ratingText" class="small text-muted ms-2">Puan seçin</span>
+                    </div>
+                    <textarea id="reviewComment" class="form-control mb-1" rows="3" maxlength="1000" placeholder="Ürün hakkında düşünceleriniz..."></textarea>
+                    <div class="d-flex justify-content-between small text-muted mb-2">
+                        <span></span><span><span id="charCount">0</span>/1000</span>
+                    </div>
+                    <button class="btn btn-brand w-100" type="submit"><i class="bi bi-send"></i> Gönder</button>
+                </form>
+            </div>
+            <div class="panel-card" sec:authorize="isAnonymous()">
+                <p class="mb-2">Değerlendirme yapmak için giriş yapın.</p>
+                <a th:href="@{/login}" class="btn btn-outline-brand btn-sm">Giriş Yap</a>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+$(function () {
+    // ---- Adet butonları ----
+    $(".js-qty").on("click", function () {
+        const $q = $("#qty"), max = parseInt($q.attr("max"), 10) || 99;
+        $q.val(Math.min(max, Math.max(1, (parseInt($q.val(), 10) || 1) + $(this).data("step"))));
+    });
+
+    // ---- Dinamik yıldız puanlama ----
+    const labels = ["", "Çok kötü", "Kötü", "Orta", "İyi", "Mükemmel"];
+    let rating = 0;
+    const $stars = $("#ratingInput i");
+    function paint(n) { $stars.each(function () { $(this).toggleClass("on", $(this).data("v") <= n); }); }
+    $stars.on("mouseenter", function () { paint($(this).data("v")); $("#ratingText").text(labels[$(this).data("v")]); })
+          .on("click", function () { rating = $(this).data("v"); paint(rating); });
+    $("#ratingInput").on("mouseleave", function () { paint(rating); $("#ratingText").text(rating ? labels[rating] : "Puan seçin"); });
+
+    // ---- Karakter sayacı ----
+    $("#reviewComment").on("input", function () { $("#charCount").text(this.value.length); });
+
+    // ---- AJAX yorum ekleme: yeni yorum DOM'a eklenir, sayfa yenilenmez ----
+    $("#reviewForm").on("submit", function (e) {
+        e.preventDefault();
+        if (!rating) { Pz.toast("Lütfen yıldız seçin", "error"); return; }
+        const $btn = $(this).find("button").prop("disabled", true);
+        Pz.sendJson("POST", "/api/reviews", { productId: $(this).data("product"), rating: rating, comment: $("#reviewComment").val() })
+            .done(res => {
+                const r = res.review;
+                const $div = $("<div class='review new'>");
+                const $head = $("<div class='d-flex justify-content-between'>")
+                    .append($("<strong>").text(r.user)).append($("<small class='text-muted'>").text(r.date));
+                const $st = $("<span class='stars'>");
+                for (let i = 1; i <= 5; i++) $st.append($("<i>").addClass(i <= r.rating ? "bi bi-star-fill" : "bi bi-star"));
+                $div.append($head, $st, $("<p class='mb-0 mt-1'>").text(r.comment));
+                $("#reviewList").prepend($div);
+                $("#reviewCount").text(parseInt($("#reviewCount").text(), 10) + 1);
+                $("#noReviews").addClass("d-none");
+                $("#reviewForm").replaceWith("<div class='text-success small'><i class='bi bi-check-circle'></i> Teşekkürler! Değerlendirmeniz eklendi.</div>");
+                Pz.toast(res.message);
+            })
+            .fail(xhr => { Pz.handleError(xhr); $btn.prop("disabled", false); });
+    });
+
+    // ---- Admin yorum moderasyonu ----
+    $(document).on("click", ".js-del-review", function () {
+        if (!confirm("Bu yorum silinsin mi?")) return;
+        const $r = $(this).closest(".review");
+        Pz.sendJson("DELETE", "/admin/api/reviews/" + $(this).data("id"))
+            .done(res => { $r.addClass("row-removing"); setTimeout(() => $r.remove(), 400); Pz.toast(res.message); })
+            .fail(Pz.handleError);
+    });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Yönetim Paneli')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container my-4">
+    <div class="row g-4">
+        <div class="col-lg-3"><aside th:replace="~{fragments/layout :: adminMenu('dash')}"></aside></div>
+        <div class="col-lg-9">
+            <h4 class="fw-bold mb-3">Gösterge Paneli</h4>
+            <div class="row g-3 mb-3">
+                <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="icon"><i class="bi bi-people"></i></div><div><div class="small text-muted">Müşteri / Satıcı</div><div class="value" th:text="${customerCount} + ' / ' + ${sellerCount}">0</div></div></div></div>
+                <div class="col-sm-6 col-xl-4"><a th:href="@{/admin/stores}" class="text-decoration-none text-dark"><div class="stat-card"><div class="icon"><i class="bi bi-shop"></i></div><div><div class="small text-muted">Onay Bekleyen Mağaza</div><div class="value" th:classappend="${pendingStores > 0} ? 'text-danger'" th:text="${pendingStores}">0</div></div></div></a></div>
+                <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="icon"><i class="bi bi-box"></i></div><div><div class="small text-muted">Ürün (pasif)</div><div class="value" th:text="${productCount} + ' (' + ${passiveProducts} + ')'">0</div></div></div></div>
+                <div class="col-sm-6 col-xl-4"><div class="stat-card"><div class="icon"><i class="bi bi-receipt"></i></div><div><div class="small text-muted">Sipariş</div><div class="value" th:text="${orderCount}">0</div></div></div></div>
+                <div class="col-sm-6 col-xl-8"><div class="stat-card"><div class="icon"><i class="bi bi-cash-stack"></i></div><div><div class="small text-muted">Toplam Ciro (iptaller hariç)</div><div class="value" th:text="${#numbers.formatDecimal(revenue, 1, 'POINT', 2, 'COMMA')} + ' ₺'">0</div></div></div></div>
+            </div>
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <div class="panel-card">
+                        <h6 class="fw-bold">Sipariş Durumları</h6>
+                        <!-- DOM ile çizilen basit çubuk grafik -->
+                        <div th:each="e : ${ordersByStatus}" class="mb-2 status-bar" th:attr="data-count=${e.value}">
+                            <div class="d-flex justify-content-between small"><span th:text="${e.key.label}"></span><strong th:text="${e.value}"></strong></div>
+                            <div class="progress" style="height:8px"><div class="progress-bar" th:classappend="'bg-' + ${e.key.color}" style="width:0"></div></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-7">
+                    <div class="panel-card">
+                        <h6 class="fw-bold">Son Siparişler</h6>
+                        <table class="table table-sm mb-0">
+                            <tbody><tr th:each="o : ${recentOrders}">
+                                <td class="small" th:text="${o.orderNo}"></td><td class="small" th:text="${o.customer.fullName}"></td>
+                                <td class="small text-end" th:text="${#numbers.formatDecimal(o.finalAmount, 1, 'POINT', 2, 'COMMA')} + ' ₺'"></td>
+                                <td><span class="badge" th:classappend="'bg-' + ${o.status.color}" th:text="${o.status.label}"></span></td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+$(function () {
+    const counts = $(".status-bar").map(function () { return $(this).data("count"); }).get();
+    const max = Math.max(1, ...counts);
+    $(".status-bar").each(function () {
+        $(this).find(".progress-bar").animate({ width: (100 * $(this).data("count") / max) + "%" }, 600);
+    });
+});
+</script>
+</body>
+</html>

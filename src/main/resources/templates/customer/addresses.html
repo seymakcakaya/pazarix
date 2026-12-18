@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Adreslerim')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<!-- ============ VUE 3 BİLEŞENİ: Adres Defteri (CRUD) ============ -->
+<main class="container my-4" id="addressApp" v-cloak>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-bold mb-0"><i class="bi bi-geo-alt"></i> Adreslerim</h4>
+        <button class="btn btn-brand" v-on:click="openNew"><i class="bi bi-plus"></i> Yeni Adres</button>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-6 col-lg-4" v-for="a in addresses" v-bind:key="a.id">
+            <div class="panel-card h-100" v-bind:class="{ 'border-primary': a.isDefault }">
+                <div class="d-flex justify-content-between">
+                    <h6 class="fw-bold"><i class="bi bi-house"></i> {{ a.title }}</h6>
+                    <span v-if="a.isDefault" class="badge bg-brand">Varsayılan</span>
+                </div>
+                <p class="small mb-1">{{ a.fullAddress }}</p>
+                <p class="small text-muted">{{ a.district }} / {{ a.city }}</p>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-sm btn-outline-secondary" v-on:click="edit(a)"><i class="bi bi-pencil"></i> Düzenle</button>
+                    <button class="btn btn-sm btn-outline-brand" v-if="!a.isDefault" v-on:click="makeDefault(a)">Varsayılan yap</button>
+                    <button class="btn btn-sm btn-outline-danger ms-auto" v-on:click="remove(a)"><i class="bi bi-trash"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div v-if="!loading && !addresses.length" class="empty-state panel-card"><i class="bi bi-geo"></i><p>Kayıtlı adresiniz yok.</p></div>
+
+    <!-- Form (Vue ile v-model) -->
+    <div v-if="form" class="panel-card mt-4">
+        <h6 class="fw-bold">{{ form.id ? 'Adresi Düzenle' : 'Yeni Adres' }}</h6>
+        <div class="row g-2">
+            <div class="col-md-4"><label class="form-label small">Başlık</label><input class="form-control" v-model.trim="form.title" placeholder="Ev, İş..."></div>
+            <div class="col-md-4"><label class="form-label small">İl</label>
+                <select class="form-select" v-model="form.city">
+                    <option value="">Seçiniz</option>
+                    <option v-for="c in cities" v-bind:key="c">{{ c }}</option>
+                </select></div>
+            <div class="col-md-4"><label class="form-label small">İlçe</label><input class="form-control" v-model.trim="form.district"></div>
+            <div class="col-12"><label class="form-label small">Açık Adres</label>
+                <textarea class="form-control" rows="2" v-model.trim="form.fullAddress"></textarea>
+                <div class="form-text" v-bind:class="{ 'text-danger': form.fullAddress.length > 0 && form.fullAddress.length < 10 }">{{ form.fullAddress.length }} karakter (en az 10)</div></div>
+            <div class="col-12 form-check ms-2"><input type="checkbox" class="form-check-input" id="isDef" v-model="form.isDefault"><label class="form-check-label" for="isDef">Varsayılan adres olarak kaydet</label></div>
+        </div>
+        <div class="mt-3 d-flex gap-2">
+            <button class="btn btn-brand" v-on:click="save" v-bind:disabled="!valid || busy">Kaydet</button>
+            <button class="btn btn-light" v-on:click="form = null">Vazgeç</button>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<th:block th:replace="~{fragments/layout :: vue}"></th:block>
+<script>
+Vue.createApp({
+    data() {
+        return {
+            addresses: [], form: null, loading: true, busy: false,
+            cities: ["Adana", "Ankara", "Antalya", "Bursa", "Eskişehir", "Gaziantep", "İstanbul", "İzmir", "Kocaeli", "Konya", "Samsun", "Trabzon"]
+        };
+    },
+    computed: {
+        valid() {
+            const f = this.form;
+            return f && f.title && f.city && f.district && f.fullAddress.length >= 10;
+        }
+    },
+    methods: {
+        async load() {
+            this.addresses = await Pz.request("GET", "/api/addresses");
+            this.loading = false;
+        },
+        openNew() { this.form = { id: null, title: "", city: "", district: "", fullAddress: "", isDefault: false }; },
+        edit(a) { this.form = { ...a }; },
+        async save() {
+            this.busy = true;
+            try {
+                const res = this.form.id
+                    ? await Pz.request("PUT", "/api/addresses/" + this.form.id, this.form)
+                    : await Pz.request("POST", "/api/addresses", this.form);
+                Pz.toast(res.message);
+                this.form = null;
+                await this.load();
+            } catch (e) { Pz.toast(e.message, "error"); }
+            finally { this.busy = false; }
+        },
+        async makeDefault(a) {
+            try { Pz.toast((await Pz.request("POST", "/api/addresses/" + a.id + "/default")).message); await this.load(); }
+            catch (e) { Pz.toast(e.message, "error"); }
+        },
+        async remove(a) {
+            if (!confirm('"' + a.title + '" adresi silinsin mi?')) return;
+            try { Pz.toast((await Pz.request("DELETE", "/api/addresses/" + a.id)).message); await this.load(); }
+            catch (e) { Pz.toast(e.message, "error"); }
+        }
+    },
+    mounted() { this.load(); }
+}).mount("#addressApp");
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sayfa Bulunamadı')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container">
+    <div class="auth-card text-center">
+        <i class="bi bi-signpost-split text-brand" style="font-size:4rem"></i>
+        <h3 class="fw-bold mt-2">404 · Bulunamadı</h3>
+        <p class="text-muted">Aradığınız sayfa veya ürün mevcut değil.</p>
+        <a th:href="@{/}" class="btn btn-brand">Anasayfaya dön</a>
+    </div>
+</main>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

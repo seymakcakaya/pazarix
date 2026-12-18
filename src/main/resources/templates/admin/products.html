@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Ürün Moderasyonu')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container my-4">
+    <div class="row g-4">
+        <div class="col-lg-3"><aside th:replace="~{fragments/layout :: adminMenu('products')}"></aside></div>
+        <div class="col-lg-9">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold mb-0">Ürün Moderasyonu</h4>
+                <input id="productSearch" class="form-control form-control-sm" style="max-width:240px" placeholder="Ürün / mağaza ara...">
+            </div>
+            <div class="panel-card p-0 table-responsive">
+                <table class="table align-middle mb-0" id="productTable">
+                    <thead><tr><th class="ps-3">Ürün</th><th>Mağaza</th><th>Kategori</th><th>Fiyat</th><th>Stok</th><th class="pe-3">Yayında</th></tr></thead>
+                    <tbody>
+                    <tr th:each="p : ${products}" th:classappend="${!p.active} ? 'table-secondary'">
+                        <td class="ps-3"><a th:href="@{/product/{id}(id=${p.id})}" th:text="${p.name}"></a></td>
+                        <td class="small"><span th:text="${p.store.storeName}"></span>
+                            <span th:unless="${p.store.approved}" class="badge bg-warning text-dark">onaysız</span></td>
+                        <td class="small" th:text="${p.category.name}"></td>
+                        <td class="small text-nowrap" th:text="${#numbers.formatDecimal(p.price, 1, 'POINT', 2, 'COMMA')} + ' ₺'"></td>
+                        <td th:text="${p.stock}"></td>
+                        <td class="pe-3"><div class="form-check form-switch mb-0">
+                            <input class="form-check-input js-toggle" type="checkbox" th:attr="data-id=${p.id}" th:checked="${p.active}"></div></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+$("#productSearch").on("input", function () {
+    const s = this.value.toLocaleLowerCase("tr");
+    $("#productTable tbody tr").each(function () { $(this).toggle($(this).text().toLocaleLowerCase("tr").includes(s)); });
+});
+$(document).on("change", ".js-toggle", function () {
+    const $cb = $(this);
+    Pz.sendJson("POST", "/admin/api/products/" + $cb.data("id") + "/toggle")
+        .done(res => { $cb.closest("tr").toggleClass("table-secondary", !res.active); Pz.toast(res.message); })
+        .fail(xhr => { $cb.prop("checked", !$cb.prop("checked")); Pz.handleError(xhr); });
+});
+</script>
+</body>
+</html>

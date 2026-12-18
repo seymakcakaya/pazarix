@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('İade Talepleri')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container my-4">
+    <div class="row g-4">
+        <div class="col-lg-3"><aside th:replace="~{fragments/layout :: sellerMenu('returns')}"></aside></div>
+        <div class="col-lg-9">
+            <h4 class="fw-bold mb-1">İade Talepleri</h4>
+            <p class="small text-muted">Onayladığınızda ürün stoğa geri eklenir, müşteriye iade tutarı ödenir (demo).</p>
+            <div class="panel-card mb-3" th:each="r : ${returns}" th:id="'r-' + ${r.id}">
+                <div class="d-flex flex-wrap justify-content-between gap-2">
+                    <div>
+                        <div class="fw-semibold" th:text="${r.orderItem.quantity} + ' × ' + ${r.orderItem.product.name}"></div>
+                        <div class="small text-muted" th:text="${r.orderItem.order.orderNo} + ' · ' + ${r.customer.fullName} + ' · ' + ${#temporals.format(r.createdAt, 'dd.MM.yyyy HH:mm')}"></div>
+                        <div class="small mt-1"><strong>Neden:</strong> <span th:text="${r.reason}"></span></div>
+                        <div class="small" th:if="${r.sellerNote}"><strong>Notunuz:</strong> <span th:text="${r.sellerNote}"></span></div>
+                    </div>
+                    <div class="text-end">
+                        <div class="fw-bold" th:text="${#numbers.formatDecimal(r.refundAmount, 1, 'POINT', 2, 'COMMA')} + ' ₺ iade'"></div>
+                        <span class="badge js-status" th:classappend="'bg-' + ${r.status.color}" th:text="${r.status.label}"></span>
+                    </div>
+                </div>
+                <div class="d-flex gap-2 mt-2 js-actions" th:if="${r.status.name() == 'REQUESTED'}">
+                    <input class="form-control form-control-sm js-note" placeholder="Müşteriye not (ret için zorunlu)" maxlength="300">
+                    <button class="btn btn-sm btn-success text-nowrap js-decide" th:attr="data-id=${r.id}" data-approve="true">Onayla</button>
+                    <button class="btn btn-sm btn-outline-danger text-nowrap js-decide" th:attr="data-id=${r.id}" data-approve="false">Reddet</button>
+                </div>
+            </div>
+            <div th:if="${#lists.isEmpty(returns)}" class="empty-state panel-card"><i class="bi bi-arrow-counterclockwise"></i><p>İade talebi yok.</p></div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+$(document).on("click", ".js-decide", function () {
+    const $card = $("#r-" + $(this).data("id")), approve = $(this).data("approve") === true;
+    if (approve && !confirm("İade onaylansın mı? Stok geri eklenecek.")) return;
+    Pz.sendJson("PUT", "/seller/api/returns/" + $(this).data("id"), { approve: approve, note: $card.find(".js-note").val() })
+        .done(res => {
+            $card.find(".js-status").attr("class", "badge js-status bg-" + res.statusColor).text(res.statusLabel);
+            $card.find(".js-actions").remove();
+            Pz.toast(res.message);
+        })
+        .fail(Pz.handleError);
+});
+</script>
+</body>
+</html>

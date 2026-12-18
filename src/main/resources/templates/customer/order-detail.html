@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sipariş Detayı')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+<main class="container my-4">
+    <a th:href="@{/orders}" class="small">← Siparişlerim</a>
+    <span class="small text-muted ms-2" th:text="'Teslim edilen ürünler sipariş tarihinden itibaren ' + ${returnDays} + ' gün içinde iade edilebilir.'"></span>
+    <div class="d-flex flex-wrap justify-content-between align-items-center mt-2 mb-3 gap-2">
+        <h4 class="fw-bold mb-0" th:text="'Sipariş ' + ${order.orderNo}">Sipariş</h4>
+        <span class="badge fs-6" th:classappend="'bg-' + ${order.status.color}" th:text="${order.status.label}"></span>
+    </div>
+
+    <!-- Durum çubuğu -->
+    <div class="panel-card mb-3" th:if="${order.status.name() != 'CANCELLED'}">
+        <div class="d-flex justify-content-between text-center small">
+            <div th:each="s, st : ${ {'PREPARING','SHIPPED','DELIVERED'} }" class="flex-fill">
+                <i class="bi fs-3" th:classappend="${order.status.ordinal() >= st.index} ? 'bi-check-circle-fill text-success' : 'bi-circle text-muted'"></i>
+                <div th:text="${st.index == 0} ? 'Hazırlanıyor' : (${st.index == 1} ? 'Kargoda' : 'Teslim Edildi')"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="panel-card">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Ürün</th><th>Mağaza</th><th>Adet</th><th>Durum</th><th class="text-end">Tutar</th><th class="text-end">İade</th></tr></thead>
+                    <tbody>
+                    <th:block th:each="i : ${order.items}">
+                    <tr>
+                        <td><a th:href="@{/product/{id}(id=${i.product.id})}" th:text="${i.product.name}"></a></td>
+                        <td class="small" th:text="${i.product.store.storeName}"></td>
+                        <td th:text="${i.quantity}"></td>
+                        <td><span class="badge" th:classappend="'bg-' + ${i.status.color}" th:text="${i.status.label}"></span></td>
+                        <td class="text-end" th:text="${#numbers.formatDecimal(i.lineTotal, 1, 'POINT', 2, 'COMMA')} + ' ₺'"></td>
+                        <td class="text-end" th:id="'ret-' + ${i.id}" th:with="r=${returns.get(i.id)}">
+                            <span th:if="${r != null}" class="badge" th:classappend="'bg-' + ${r.status.color}" th:text="${r.status.label}"
+                                  th:title="${r.sellerNote}"></span>
+                            <button th:if="${r == null and returnable.contains(i.id)}" class="btn btn-sm btn-outline-brand js-return-open"
+                                    th:attr="data-id=${i.id}">İade et</button>
+                        </td>
+                    </tr>
+                    <!-- İade formu: butona basınca DOM ile açılır -->
+                    <tr class="d-none" th:id="'rf-' + ${i.id}" th:if="${returnable.contains(i.id)}">
+                        <td colspan="6">
+                            <div class="d-flex gap-2">
+                                <select class="form-select form-select-sm js-reason-pick" style="max-width: 200px">
+                                    <option value="">Neden seçin</option>
+                                    <option>Beden / ölçü uymadı</option><option>Ürün hasarlı geldi</option>
+                                    <option>Açıklamadaki gibi değil</option><option>Fikrimi değiştirdim</option>
+                                </select>
+                                <input class="form-control form-control-sm js-reason" placeholder="İade nedeniniz" maxlength="300">
+                                <button class="btn btn-sm btn-brand text-nowrap js-return-send" th:attr="data-id=${i.id}">Talep gönder</button>
+                            </div>
+                        </td>
+                    </tr>
+                    </th:block>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="panel-card mb-3">
+                <h6 class="fw-bold">Tutar</h6>
+                <div class="d-flex justify-content-between"><span>Ara toplam</span><span th:text="${#numbers.formatDecimal(order.totalAmount, 1, 'POINT', 2, 'COMMA')} + ' ₺'"></span></div>
+                <div class="d-flex justify-content-between text-success" th:if="${order.couponDiscount.signum() > 0}">
+                    <span th:text="'Kupon (' + ${order.coupon != null ? order.coupon.code : 'silinmiş kupon'} + ')'"></span>
+                    <span th:text="'-' + ${#numbers.formatDecimal(order.couponDiscount, 1, 'POINT', 2, 'COMMA')} + ' ₺'"></span></div>
+                <hr>
+                <div class="d-flex justify-content-between fw-bold"><span>Ödenen</span><span th:text="${#numbers.formatDecimal(order.finalAmount, 1, 'POINT', 2, 'COMMA')} + ' ₺'"></span></div>
+            </div>
+            <div class="panel-card mb-3" th:if="${order.status.name() != 'CANCELLED'}">
+                <h6 class="fw-bold"><i class="bi bi-truck text-brand"></i> Kargo Takip</h6>
+                <div class="small text-muted">Takip numarası</div>
+                <div class="fw-bold mb-2" th:text="${order.trackingNo}">PZK</div>
+                <a th:href="@{/tracking(no=${order.trackingNo})}" class="btn btn-outline-brand btn-sm w-100">Kargom nerede?</a>
+            </div>
+            <div class="panel-card">
+                <h6 class="fw-bold">Teslimat Adresi</h6>
+                <div class="small"><strong th:text="${order.shippingAddress.title}"></strong><br><span th:text="${order.shippingAddress.oneLine}"></span></div>
+                <div class="small text-muted mt-2" th:text="'Sipariş tarihi: ' + ${#temporals.format(order.createdAt, 'dd.MM.yyyy HH:mm')}"></div>
+            </div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+$(function () {
+    // İade formunu aç / kapat
+    $(document).on("click", ".js-return-open", function () { $("#rf-" + $(this).data("id")).toggleClass("d-none"); });
+    // Hazır nedenlerden biri seçilince metin kutusuna yaz
+    $(document).on("change", ".js-reason-pick", function () {
+        if (this.value) $(this).closest("tr").find(".js-reason").val(this.value);
+    });
+    // AJAX: iade talebi gönder, satırdaki butonu durum rozetine çevir
+    $(document).on("click", ".js-return-send", function () {
+        const id = $(this).data("id"), $row = $("#rf-" + id);
+        Pz.sendJson("POST", "/api/returns", { itemId: id, reason: $row.find(".js-reason").val() })
+            .done(res => {
+                $("#ret-" + id).empty().append($("<span class='badge'>").addClass("bg-" + res.statusColor).text(res.statusLabel));
+                $row.remove();
+                Pz.toast(res.message + " · İade tutarı: " + Pz.money(res.refundAmount));
+            })
+            .fail(Pz.handleError);
+    });
+});
+</script>
+</body>
+</html>

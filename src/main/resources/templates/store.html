@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${store.storeName})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container my-4">
+    <div class="panel-card d-flex gap-3 align-items-center mb-4">
+        <div class="thumb-sm" style="width:72px;height:72px;font-size:2rem">
+            <i class="bi bi-shop"></i>
+        </div>
+        <div>
+            <h3 class="fw-bold mb-0" th:text="${store.storeName}">Mağaza</h3>
+            <p class="text-muted mb-0" th:text="${store.description}"></p>
+            <span th:unless="${store.approved}" class="badge bg-warning text-dark">Onay bekliyor</span>
+        </div>
+    </div>
+    <div class="row g-4">
+        <div class="col-lg-9"><div th:replace="~{fragments/product-grid :: grid}"></div></div>
+        <aside class="col-lg-3">
+            <div class="panel-card">
+                <h6 class="fw-bold">Son Yorumlar</h6>
+                <div class="review" th:each="r : ${storeReviews}">
+                    <span th:replace="~{fragments/layout :: stars(${r.rating})}"></span>
+                    <div class="small fw-semibold" th:text="${r.product.name}"></div>
+                    <div class="small" th:text="${r.comment}"></div>
+                </div>
+                <p th:if="${#lists.isEmpty(storeReviews)}" class="small text-muted">Henüz yorum yok.</p>
+            </div>
+        </aside>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

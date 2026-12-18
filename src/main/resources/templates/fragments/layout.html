@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+
+<!-- ================= HEAD ================= -->
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- AJAX isteklerinde CSRF token'ı JS buradan okur -->
+    <meta name="_csrf" th:content="${_csrf != null ? _csrf.token : ''}">
+    <meta name="_csrf_header" th:content="${_csrf != null ? _csrf.headerName : 'X-CSRF-TOKEN'}">
+    <title th:text="${title} + ' | Pazarix'">Pazarix</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css}">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+
+<!-- ================= NAVBAR ================= -->
+<header th:fragment="navbar" class="site-header">
+    <div class="topbar small">
+        <div class="container d-flex justify-content-between flex-wrap gap-2">
+            <span><i class="bi bi-truck"></i> Tüm siparişlerde ücretsiz kargo!</span>
+            <span sec:authorize="isAnonymous()"><a th:href="@{/register}">Pazarix'te satıcı olun</a></span>
+            <span sec:authorize="isAuthenticated()">
+                <i class="bi bi-person-badge"></i>
+                <span th:text="${#authentication.principal.fullName}">Kullanıcı</span>
+                <span class="badge bg-light text-dark ms-1"
+                      th:text="${#authentication.principal.admin} ? 'Admin' : (${#authentication.principal.seller} ? 'Satıcı' : 'Müşteri')">rol</span>
+            </span>
+        </div>
+    </div>
+    <nav class="navbar navbar-expand-lg bg-white py-3">
+        <div class="container">
+            <a class="navbar-brand brand" th:href="@{/}"><i class="bi bi-bag-heart-fill"></i> Pazarix</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Menü">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNav">
+                <!-- jQuery + AJAX canlı arama -->
+                <form class="search-box mx-lg-4 my-2 my-lg-0 flex-grow-1 position-relative" th:action="@{/}" method="get" autocomplete="off">
+                    <i class="bi bi-search"></i>
+                    <input id="liveSearch" name="q" class="form-control" type="search"
+                           placeholder="Ürün, kategori veya mağaza ara" th:value="${q}">
+                    <div id="liveResults" class="live-results shadow d-none"></div>
+                </form>
+                <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
+                    <li class="nav-item"><a class="nav-link" th:href="@{/tracking}"><i class="bi bi-truck"></i> Kargo Takip</a></li>
+                    <li class="nav-item" sec:authorize="isAnonymous()">
+                        <a class="nav-link" th:href="@{/login}"><i class="bi bi-person"></i> Giriş Yap</a>
+                    </li>
+                    <li class="nav-item" sec:authorize="isAnonymous()">
+                        <a class="btn btn-brand btn-sm ms-lg-2" th:href="@{/register}">Üye Ol</a>
+                    </li>
+
+                    <th:block sec:authorize="hasRole('CUSTOMER')">
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown"><i class="bi bi-person-circle"></i> Hesabım</a>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><a class="dropdown-item" th:href="@{/orders}"><i class="bi bi-box-seam"></i> Siparişlerim</a></li>
+                                <li><a class="dropdown-item" th:href="@{/addresses}"><i class="bi bi-geo-alt"></i> Adreslerim</a></li>
+                                <li><a class="dropdown-item" th:href="@{/account}"><i class="bi bi-person-gear"></i> Hesap Bilgilerim</a></li>
+                            </ul>
+                        </li>
+                        <li class="nav-item"><a class="nav-link" th:href="@{/favorites}"><i class="bi bi-heart"></i> Favorilerim</a></li>
+                        <li class="nav-item">
+                            <a class="nav-link cart-link" th:href="@{/cart}"><i class="bi bi-cart3"></i> Sepetim
+                                <span id="cartBadge" class="badge rounded-pill bg-brand" th:text="${cartCount}" th:classappend="${cartCount == null or cartCount == 0} ? 'd-none'">0</span>
+                            </a>
+                        </li>
+                    </th:block>
+                    <li class="nav-item" sec:authorize="hasRole('SELLER')">
+                        <a class="nav-link" th:href="@{/seller}"><i class="bi bi-shop"></i> Satıcı Paneli</a>
+                    </li>
+                    <li class="nav-item" sec:authorize="hasRole('ADMIN')">
+                        <a class="nav-link" th:href="@{/admin}"><i class="bi bi-speedometer2"></i> Yönetim Paneli</a>
+                    </li>
+                    <li class="nav-item" sec:authorize="isAuthenticated()">
+                        <form th:action="@{/logout}" method="post" class="d-inline">
+                            <button class="btn btn-outline-secondary btn-sm ms-lg-2" type="submit"><i class="bi bi-box-arrow-right"></i> Çıkış</button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+    <div class="category-bar border-bottom bg-white" th:if="${navCategories != null}">
+        <div class="container d-flex gap-3 overflow-auto py-2">
+            <a th:each="c : ${navCategories}" th:href="@{/(category=${c.id})}" class="cat-link">
+                <i th:class="'bi ' + ${c.icon}"></i> <span th:text="${c.name}">Kategori</span>
+            </a>
+        </div>
+    </div>
+</header>
+
+<!-- ================= FLASH MESAJLARI ================= -->
+<div th:fragment="flash" class="container mt-3">
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show">
+        <i class="bi bi-check-circle"></i> <span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+        <i class="bi bi-exclamation-triangle"></i> <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+</div>
+
+<!-- ================= PANEL YAN MENÜLERİ ================= -->
+<aside th:fragment="sellerMenu(active)" class="list-group panel-menu mb-3">
+    <a th:href="@{/seller}" class="list-group-item list-group-item-action" th:classappend="${active == 'dash'} ? 'active'"><i class="bi bi-grid"></i> Satış Özeti</a>
+    <a th:href="@{/seller/store}" class="list-group-item list-group-item-action" th:classappend="${active == 'store'} ? 'active'"><i class="bi bi-shop-window"></i> Mağaza Profili</a>
+    <a th:href="@{/seller/products}" class="list-group-item list-group-item-action" th:classappend="${active == 'products'} ? 'active'"><i class="bi bi-box"></i> Ürünlerim</a>
+    <a th:href="@{/seller/products/new}" class="list-group-item list-group-item-action" th:classappend="${active == 'new'} ? 'active'"><i class="bi bi-plus-circle"></i> Yeni Ürün</a>
+    <a th:href="@{/seller/orders}" class="list-group-item list-group-item-action" th:classappend="${active == 'orders'} ? 'active'"><i class="bi bi-receipt"></i> Siparişler</a>
+    <a th:href="@{/seller/returns}" class="list-group-item list-group-item-action" th:classappend="${active == 'returns'} ? 'active'"><i class="bi bi-arrow-counterclockwise"></i> İade Talepleri</a>
+    <a th:href="@{/seller/reviews}" class="list-group-item list-group-item-action" th:classappend="${active == 'reviews'} ? 'active'"><i class="bi bi-chat-square-text"></i> Mağaza Yorumları</a>
+    <a th:href="@{/account}" class="list-group-item list-group-item-action" th:classappend="${active == 'account'} ? 'active'"><i class="bi bi-person-gear"></i> Hesap Bilgilerim</a>
+</aside>
+
+<aside th:fragment="adminMenu(active)" class="list-group panel-menu mb-3">
+    <a th:href="@{/admin}" class="list-group-item list-group-item-action" th:classappend="${active == 'dash'} ? 'active'"><i class="bi bi-speedometer2"></i> Gösterge Paneli</a>
+    <a th:href="@{/admin/users}" class="list-group-item list-group-item-action" th:classappend="${active == 'users'} ? 'active'"><i class="bi bi-people"></i> Kullanıcılar</a>
+    <a th:href="@{/admin/stores}" class="list-group-item list-group-item-action" th:classappend="${active == 'stores'} ? 'active'"><i class="bi bi-shop"></i> Mağaza Onayı</a>
+    <a th:href="@{/admin/categories}" class="list-group-item list-group-item-action" th:classappend="${active == 'categories'} ? 'active'"><i class="bi bi-tags"></i> Kategoriler</a>
+    <a th:href="@{/admin/coupons}" class="list-group-item list-group-item-action" th:classappend="${active == 'coupons'} ? 'active'"><i class="bi bi-ticket-perforated"></i> Kuponlar</a>
+    <a th:href="@{/admin/products}" class="list-group-item list-group-item-action" th:classappend="${active == 'products'} ? 'active'"><i class="bi bi-box"></i> Ürün Moderasyonu</a>
+    <a th:href="@{/admin/reviews}" class="list-group-item list-group-item-action" th:classappend="${active == 'reviews'} ? 'active'"><i class="bi bi-chat-square-text"></i> Yorum Moderasyonu</a>
+    <a th:href="@{/admin/orders}" class="list-group-item list-group-item-action" th:classappend="${active == 'orders'} ? 'active'"><i class="bi bi-truck"></i> Siparişler</a>
+    <a th:href="@{/account}" class="list-group-item list-group-item-action" th:classappend="${active == 'account'} ? 'active'"><i class="bi bi-person-gear"></i> Hesap Bilgilerim</a>
+</aside>
+
+<!-- ================= FOOTER ================= -->
+<footer th:fragment="footer" class="site-footer mt-5">
+    <div class="container py-4 d-flex flex-wrap justify-content-between gap-3 small">
+        <div><span class="brand"><i class="bi bi-bag-heart-fill"></i> Pazarix</span><br>Çok satıcılı e-ticaret platformu</div>
+        <div>Spring Boot MVC · Thymeleaf · Vue 3 · jQuery · SQLite</div>
+        <div>© 2026 Pazarix · Web Programlama Dönem Projesi</div>
+    </div>
+</footer>
+
+<!-- ================= SCRİPTLER ================= -->
+<th:block th:fragment="scripts">
+    <div id="toastArea" class="toast-area"></div>
+    <script th:src="@{/webjars/jquery/3.7.1/jquery.min.js}"></script>
+    <script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+    <script th:src="@{/js/app.js}"></script>
+</th:block>
+
+<th:block th:fragment="vue">
+    <script th:src="@{/webjars/vue/3.4.38/dist/vue.global.prod.js}"></script>
+</th:block>
+
+<!-- ================= YILDIZ ================= -->
+<span th:fragment="stars(avg)" class="stars">
+    <i th:each="i : ${#numbers.sequence(1,5)}"
+       th:class="${avg >= i} ? 'bi bi-star-fill' : (${avg >= i - 0.5} ? 'bi bi-star-half' : 'bi bi-star')"></i>
+</span>
+
+</body>
+</html>

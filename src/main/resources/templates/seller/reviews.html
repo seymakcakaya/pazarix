@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Mağaza Yorumları')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container my-4">
+    <div class="row g-4">
+        <div class="col-lg-3"><aside th:replace="~{fragments/layout :: sellerMenu('reviews')}"></aside></div>
+        <div class="col-lg-9">
+            <h4 class="fw-bold mb-3">Mağaza Yorumları (<span th:text="${#lists.size(reviews)}"></span>)</h4>
+            <div class="panel-card">
+                <div class="mb-3 d-flex gap-2 flex-wrap" id="ratingFilter">
+                    <button class="btn btn-sm btn-brand" data-r="0">Tümü</button>
+                    <button class="btn btn-sm btn-outline-secondary" th:each="i : ${#numbers.sequence(5,1,-1)}" th:attr="data-r=${i}" th:text="${i} + ' ★'"></button>
+                </div>
+                <div class="review" th:each="r : ${reviews}" th:attr="data-rating=${r.rating}">
+                    <div class="d-flex justify-content-between">
+                        <a th:href="@{/product/{id}(id=${r.product.id})}" class="fw-semibold" th:text="${r.product.name}"></a>
+                        <small class="text-muted" th:text="${#temporals.format(r.createdAt, 'dd.MM.yyyy')}"></small>
+                    </div>
+                    <span th:replace="~{fragments/layout :: stars(${r.rating})}"></span>
+                    <span class="small text-muted" th:text="'— ' + ${r.user.fullName}"></span>
+                    <p class="mb-0 small" th:text="${r.comment}"></p>
+                </div>
+                <p th:if="${#lists.isEmpty(reviews)}" class="text-muted small mb-0">Henüz yorum yok.</p>
+            </div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+// DOM: puana göre filtrele
+$("#ratingFilter").on("click", "button", function () {
+    const r = $(this).data("r");
+    $("#ratingFilter button").removeClass("btn-brand").addClass("btn-outline-secondary");
+    $(this).addClass("btn-brand").removeClass("btn-outline-secondary");
+    $(".review").each(function () { $(this).toggle(r === 0 || $(this).data("rating") === r); });
+});
+</script>
+</body>
+</html>
