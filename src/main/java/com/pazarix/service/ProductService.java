@@ -131,6 +131,9 @@ public class ProductService {
             p = getOwned(f.getId(), sellerId);
         }
         Category c = categories.findById(f.getCategoryId()).orElseThrow(() -> new BusinessException("Geçersiz kategori"));
+        // Pasif kategoriye yeni ürün konamaz; ürün zaten o kategorideyse dokunulmaz
+        boolean sameAsBefore = p.getCategory() != null && p.getCategory().getId().equals(c.getId());
+        if (!c.isActive() && !sameAsBefore) throw new BusinessException("Bu kategori pasif, başka bir kategori seçin");
         p.setName(f.getName().trim());
         p.setDescription(f.getDescription());
         p.setPrice(f.getPrice());

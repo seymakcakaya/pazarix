@@ -11,7 +11,10 @@
         <div class="col-lg-9" id="categoryApp" v-cloak>
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h4 class="fw-bold mb-0">Kategoriler</h4>
-                <button class="btn btn-brand" v-on:click="openNew"><i class="bi bi-plus"></i> Yeni Kategori</button>
+                <div class="d-flex gap-2">
+                    <input class="form-control form-control-sm" style="max-width:220px" v-model.trim="search" placeholder="Kategori ara...">
+                    <button class="btn btn-brand text-nowrap" v-on:click="openNew"><i class="bi bi-plus"></i> Yeni Kategori</button>
+                </div>
             </div>
             <div class="row g-4">
                 <div v-bind:class="form ? 'col-md-7' : 'col-12'">
@@ -19,15 +22,20 @@
                         <table class="table align-middle mb-0">
                             <thead><tr><th class="ps-3">Kategori</th><th>Ürün</th><th class="text-end pe-3">İşlem</th></tr></thead>
                             <tbody>
-                            <tr v-for="c in categories" v-bind:key="c.id" v-bind:class="{ 'table-active': form && form.id === c.id }">
+                            <tr v-for="c in filtered" v-bind:key="c.id" v-bind:class="{ 'table-active': form && form.id === c.id, 'table-secondary text-muted': !c.active }">
                                 <td class="ps-3"><i v-bind:class="'bi ' + c.icon + ' text-brand me-2'"></i><strong>{{ c.name }}</strong>
+                                    <span v-if="!c.active" class="badge bg-secondary ms-1">Pasif</span>
                                     <div class="small text-muted">{{ c.description }}</div></td>
                                 <td>{{ c.productCount }}</td>
                                 <td class="text-end pe-3 text-nowrap">
                                     <button class="btn btn-sm btn-outline-secondary" v-on:click="edit(c)"><i class="bi bi-pencil"></i></button>
-                                    <button class="btn btn-sm btn-outline-danger ms-1" v-on:click="remove(c)" v-bind:title="c.productCount ? 'Ürünü olan kategori silinemez' : 'Sil'"><i class="bi bi-trash"></i></button>
+                                    <button class="btn btn-sm ms-1" v-on:click="toggle(c)" v-bind:disabled="busy"
+                                            v-bind:class="c.active ? 'btn-outline-danger' : 'btn-outline-success'">
+                                        <i v-bind:class="c.active ? 'bi bi-eye-slash' : 'bi bi-eye'"></i> {{ c.active ? 'Pasif yap' : 'Aktif yap' }}
+                                    </button>
                                 </td>
                             </tr>
+                            <tr v-if="!filtered.length"><td colspan="3" class="text-center text-muted py-3">Kategori bulunamadı</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -61,10 +69,19 @@
 Vue.createApp({
     data() {
         return {
-            categories: [], form: null, busy: false,
+            categories: [], form: null, busy: false, search: "",
+
             icons: ["bi-tag", "bi-laptop", "bi-phone", "bi-bag-heart", "bi-house-heart", "bi-droplet-half", "bi-bicycle",
                     "bi-basket", "bi-book", "bi-controller", "bi-gift", "bi-camera", "bi-music-note-beamed", "bi-tools", "bi-balloon-heart"]
         };
+    },
+    computed: {
+        // Arama kutusuna yazılana göre listeyi süzer
+        filtered() {
+            const s = this.search.toLocaleLowerCase("tr");
+            return this.categories.filter(c =>
+                (c.name + " " + (c.description || "")).toLocaleLowerCase("tr").includes(s));
+        }
     },
     methods: {
         async load() { this.categories = await Pz.request("GET", "/admin/api/categories"); },
@@ -80,10 +97,17 @@ Vue.createApp({
             } catch (e) { Pz.toast(e.message, "error"); }
             finally { this.busy = false; }
         },
-        async remove(c) {
-            if (!confirm('"' + c.name + '" kategorisi silinsin mi?')) return;
-            try { Pz.toast((await Pz.request("DELETE", "/admin/api/categories/" + c.id)).message); await this.load(); }
-            catch (e) { Pz.toast(e.message, "error"); }
+        // Kategori silinmez, pasif/aktif yapılır. Ürünler kategorisini korur.
+        async toggle(c) {
+            if (c.active && !confirm('"' + c.name + '" pasif yapılsın mı? Menüde ve ürün eklemede görünmeyecek, '
+                    + c.productCount + ' ürün kategorisini koruyacak.')) return;
+            this.busy = true;
+            try {
+                const res = await Pz.request("POST", "/admin/api/categories/" + c.id + "/toggle");
+                c.active = res.active;   // sadece bu satırı güncelle, listeyi yeniden çekmeye gerek yok
+                Pz.toast(res.message);
+            } catch (e) { Pz.toast(e.message, "error"); }
+            finally { this.busy = false; }
         }
     },
     mounted() { this.load(); }

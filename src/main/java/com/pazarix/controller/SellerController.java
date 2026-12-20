@@ -85,14 +85,15 @@ public class SellerController {
     @GetMapping("/products/new")
     public String newProduct(Model model) {
         model.addAttribute("form", new ProductForm());
-        model.addAttribute("categories", categoryService.all());
+        model.addAttribute("categories", categoryService.active());
         return "seller/product-form";
     }
 
     @GetMapping("/products/{id}/edit")
     public String edit(@PathVariable Long id, @AuthenticationPrincipal AppUserDetails me, Model model) {
-        model.addAttribute("form", ProductForm.from(productService.getOwned(id, me.getId())));
-        model.addAttribute("categories", categoryService.all());
+        ProductForm form = ProductForm.from(productService.getOwned(id, me.getId()));
+        model.addAttribute("form", form);
+        model.addAttribute("categories", categoryService.forProductForm(form.getCategoryId()));
         return "seller/product-form";
     }
 
@@ -108,7 +109,7 @@ public class SellerController {
                 br.reject("save", e.getMessage());
             }
         }
-        model.addAttribute("categories", categoryService.all());
+        model.addAttribute("categories", categoryService.forProductForm(form.getCategoryId()));
         return "seller/product-form";
     }
 

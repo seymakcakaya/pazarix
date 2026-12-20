@@ -23,7 +23,7 @@ public class GlobalModelAdvice {
 
     @ModelAttribute("navCategories")
     public List<Category> navCategories() {
-        return categoryService.all();
+        return categoryService.active();
     }
 
     @ModelAttribute("cartCount")

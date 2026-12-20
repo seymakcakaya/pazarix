@@ -46,6 +46,7 @@ final class Json {
         m.put("name", c.getName());
         m.put("description", c.getDescription());
         m.put("icon", c.getIcon());
+        m.put("active", c.isActive());
         m.put("productCount", productCount);
         return m;
     }

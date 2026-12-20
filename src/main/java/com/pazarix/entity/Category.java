@@ -19,6 +19,10 @@ public class Category {
     @Column(name = "icon", nullable = false)
     private String icon = "bi-tag";
 
+    // Silme yerine pasif yapılır: ürünler kategorisini korur, kategori menüde görünmez
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getName() { return name; }
@@ -27,4 +31,6 @@ public class Category {
     public void setDescription(String description) { this.description = description; }
     public String getIcon() { return icon; }
     public void setIcon(String icon) { this.icon = icon; }
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
 }

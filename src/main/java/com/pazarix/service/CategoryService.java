@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -20,8 +21,27 @@ public class CategoryService {
         this.products = products;
     }
 
+    /** Admin ekranı için: pasifler dahil hepsi */
     public List<Category> all() {
         return categories.findAllByOrderByNameAsc();
+    }
+
+    /** Menü ve ürün formu için: sadece aktif kategoriler */
+    public List<Category> active() {
+        return categories.findByActiveTrueOrderByNameAsc();
+    }
+
+    /**
+     * Ürün düzenleme formu için: aktif kategoriler + ürünün şu anki kategorisi (pasif olsa bile).
+     * Böylece pasif kategorideki bir ürün düzenlenirken kategorisi kendiliğinden değişmez.
+     */
+    public List<Category> forProductForm(Long currentCategoryId) {
+        List<Category> list = new ArrayList<>(active());
+        if (currentCategoryId != null) {
+            Category current = get(currentCategoryId);
+            if (!current.isActive()) list.add(current);
+        }
+        return list;
     }
 
     public Category get(Long id) {
@@ -46,13 +66,14 @@ public class CategoryService {
         return categories.save(c);
     }
 
+    /**
+     * Kategori silinmez, pasif/aktif yapılır. Sadece categories tablosundaki 1 satır güncellenir;
+     * ürünler category_id ile bağlı olduğu için hiçbir ürün satırı değişmez.
+     */
     @Transactional
-    public void delete(Long id) {
+    public Category toggleActive(Long id) {
         Category c = get(id);
-        long count = products.countByCategoryId(id);
-        if (count > 0) {
-            throw new BusinessException("Bu kategoride " + count + " ürün var, önce ürünleri başka kategoriye taşıyın.");
-        }
-        categories.delete(c);
+        c.setActive(!c.isActive());
+        return c;   // transaction bitince Hibernate değişikliği kendisi kaydeder (dirty checking)
     }
 }

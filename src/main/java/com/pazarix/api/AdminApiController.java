@@ -97,10 +97,12 @@ public class AdminApiController {
         return Json.ok("Kategori güncellendi");
     }
 
-    @DeleteMapping("/categories/{id}")
-    public Map<String, Object> deleteCategory(@PathVariable Long id) {
-        categoryService.delete(id);
-        return Json.ok("Kategori silindi");
+    @PostMapping("/categories/{id}/toggle")
+    public Map<String, Object> toggleCategory(@PathVariable Long id) {
+        Category c = categoryService.toggleActive(id);
+        Map<String, Object> m = Json.ok(c.getName() + (c.isActive() ? " aktif yapıldı" : " pasif yapıldı"));
+        m.put("active", c.isActive());
+        return m;
     }
 
 

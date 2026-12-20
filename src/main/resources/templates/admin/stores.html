@@ -7,9 +7,12 @@
     <div class="row g-4">
         <div class="col-lg-3"><aside th:replace="~{fragments/layout :: adminMenu('stores')}"></aside></div>
         <div class="col-lg-9">
-            <h4 class="fw-bold mb-3">Mağaza Onayı</h4>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold mb-0">Mağaza Onayı</h4>
+                <input id="storeSearch" class="form-control form-control-sm" style="max-width:240px" placeholder="Mağaza / satıcı ara...">
+            </div>
             <div class="panel-card p-0 table-responsive">
-                <table class="table align-middle mb-0">
+                <table class="table align-middle mb-0" id="storeTable">
                     <thead><tr><th class="ps-3">Mağaza</th><th>Satıcı</th><th>Ürün</th><th>Açılış</th><th>Durum</th><th class="pe-3"></th></tr></thead>
                     <tbody>
                     <tr th:each="s : ${stores}" th:classappend="${!s.approved} ? 'table-warning'">
@@ -32,6 +35,10 @@
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 <script>
+$("#storeSearch").on("input", function () {
+    const s = this.value.toLocaleLowerCase("tr");
+    $("#storeTable tbody tr").each(function () { $(this).toggle($(this).text().toLocaleLowerCase("tr").includes(s)); });
+});
 $(document).on("click", ".js-approve", function () {
     const $btn = $(this), $row = $btn.closest("tr");
     Pz.sendJson("POST", "/admin/api/stores/" + $btn.data("id") + "/toggle")
